@@ -12,7 +12,7 @@ struct BrowserOption: Identifiable, Hashable {
 }
 
 enum BrowserCatalog {
-    static let ownBundleID = Bundle.main.bundleIdentifier ?? "dev.switchyard.app"
+    static let ownBundleID = Bundle.main.bundleIdentifier ?? "net.vhata.switchyard"
 
     /// Where Chromium-family browsers keep their profiles, relative to ~/Library/Application Support.
     private static let chromiumDataDirs: [String: String] = [
