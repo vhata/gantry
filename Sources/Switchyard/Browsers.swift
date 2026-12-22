@@ -1,0 +1,136 @@
+import AppKit
+import SwitchyardCore
+
+/// One choice in the picker / target menus: an app, or a profile within a Chromium browser.
+struct BrowserOption: Identifiable, Hashable {
+    let target: Target
+    let name: String
+    let appURL: URL
+
+    var id: String { target.key }
+    var icon: NSImage { NSWorkspace.shared.icon(forFile: appURL.path) }
+}
+
+enum BrowserCatalog {
+    static let ownBundleID = Bundle.main.bundleIdentifier ?? "dev.switchyard.app"
+
+    /// Where Chromium-family browsers keep their profiles, relative to ~/Library/Application Support.
+    private static let chromiumDataDirs: [String: String] = [
+        "com.google.Chrome": "Google/Chrome",
+        "com.google.Chrome.beta": "Google/Chrome Beta",
+        "com.google.Chrome.dev": "Google/Chrome Dev",
+        "com.google.Chrome.canary": "Google/Chrome Canary",
+        "org.chromium.Chromium": "Chromium",
+        "com.brave.Browser": "BraveSoftware/Brave-Browser",
+        "com.microsoft.edgemac": "Microsoft Edge",
+        "com.vivaldi.Vivaldi": "Vivaldi",
+    ]
+
+    static func supportsProfiles(_ bundleID: String) -> Bool { chromiumDataDirs[bundleID] != nil }
+
+    static func appName(at url: URL) -> String {
+        FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+    }
+
+    static func appURL(bundleID: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+    }
+
+    /// Apps registered for both http and https, excluding ourselves.
+    static func installedBrowsers() -> [(bundleID: String, url: URL)] {
+        let ws = NSWorkspace.shared
+        let httpIDs = Set(ws.urlsForApplications(toOpen: URL(string: "http://example.com")!)
+            .compactMap { Bundle(url: $0)?.bundleIdentifier })
+        var seen = Set<String>()
+        var result: [(String, URL)] = []
+        for url in ws.urlsForApplications(toOpen: URL(string: "https://example.com")!) {
+            guard let id = Bundle(url: url)?.bundleIdentifier, id != ownBundleID,
+                  httpIDs.contains(id), seen.insert(id).inserted else { continue }
+            // Prefer the copy LaunchServices would actually launch for this bundle ID.
+            result.append((id, appURL(bundleID: id) ?? url))
+        }
+        return result.sorted { appName(at: $0.1).localizedCaseInsensitiveCompare(appName(at: $1.1)) == .orderedAscending }
+    }
+
+    /// (directory name, display name) for each profile of a Chromium-family browser.
+    static func chromiumProfiles(bundleID: String) -> [(dir: String, name: String)] {
+        guard let rel = chromiumDataDirs[bundleID] else { return [] }
+        let localState = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(rel).appendingPathComponent("Local State")
+        guard let data = try? Data(contentsOf: localState),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let profile = json["profile"] as? [String: Any],
+              let cache = profile["info_cache"] as? [String: Any] else { return [] }
+        return cache.map { dir, info in
+            (dir, ((info as? [String: Any])?["name"] as? String) ?? dir)
+        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    static func options() -> [BrowserOption] {
+        var result: [BrowserOption] = []
+        for (id, url) in installedBrowsers() {
+            let name = appName(at: url)
+            result.append(BrowserOption(target: Target(bundleID: id), name: name, appURL: url))
+            let profiles = chromiumProfiles(bundleID: id)
+            if profiles.count > 1 {
+                for p in profiles {
+                    result.append(BrowserOption(target: Target(bundleID: id, profile: p.dir),
+                                                name: "\(name) — \(p.name)", appURL: url))
+                }
+            }
+        }
+        return result
+    }
+}
+
+enum Launcher {
+    /// Returns false if the target app can't be found (caller should fall back to the picker).
+    @discardableResult
+    static func open(_ url: URL, target: Target) -> Bool {
+        guard target.bundleID != BrowserCatalog.ownBundleID,
+              let appURL = BrowserCatalog.appURL(bundleID: target.bundleID) else { return false }
+        let config = NSWorkspace.OpenConfiguration()
+
+        if let profile = target.profile, BrowserCatalog.supportsProfiles(target.bundleID) {
+            // Same as `open -na Chrome --args --profile-directory=… URL`: the short-lived second
+            // instance hands the URL to the running browser, which opens it in that profile.
+            config.arguments = ["--profile-directory=\(profile)", url.absoluteString]
+            config.createsNewApplicationInstance = true
+            NSWorkspace.shared.openApplication(at: appURL, configuration: config) { _, error in
+                if let error { NSLog("Switchyard: launch failed: \(error.localizedDescription)") }
+            }
+        } else {
+            NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: config) { _, error in
+                if let error { NSLog("Switchyard: open failed: \(error.localizedDescription)") }
+            }
+        }
+        return true
+    }
+}
+
+enum AppChooser {
+    /// Lets the user pick any .app; returns its bundle ID.
+    static func chooseApp() -> String? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return Bundle(url: url)?.bundleIdentifier
+    }
+}
+
+extension ModifierKey {
+    var isHeld: Bool {
+        let flags = NSEvent.modifierFlags
+        switch self {
+        case .none: return false
+        case .function: return flags.contains(.function)
+        case .shift: return flags.contains(.shift)
+        case .option: return flags.contains(.option)
+        case .control: return flags.contains(.control)
+        case .command: return flags.contains(.command)
+        }
+    }
+}

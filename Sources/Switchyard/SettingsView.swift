@@ -1,0 +1,376 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+import SwitchyardCore
+
+final class SettingsWindowController {
+    private let state: AppState
+    private var window: NSWindow?
+
+    init(state: AppState) { self.state = state }
+
+    var isVisible: Bool { window?.isVisible ?? false }
+
+    func show() {
+        state.refresh()
+        if window == nil {
+            let w = NSWindow(contentViewController:
+                NSHostingController(rootView: SettingsView().environmentObject(state)))
+            w.title = "Switchyard"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            window = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralTab().tabItem { Label("General", systemImage: "gearshape") }
+            RulesTab().tabItem { Label("Rules", systemImage: "arrow.triangle.branch") }
+            BrowsersTab().tabItem { Label("Browsers", systemImage: "macwindow") }
+        }
+        .padding(.top, 8)
+        .frame(width: 640, height: 520)
+    }
+}
+
+// MARK: - General
+
+private struct GeneralTab: View {
+    @EnvironmentObject var state: AppState
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
+    @State private var testURL = ""
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(state.isDefaultBrowser
+                               ? "Switchyard is your default browser."
+                               : "Switchyard is not your default browser, so it won't see any links.") {
+                    if !state.isDefaultBrowser {
+                        Button("Make Default…") { state.makeDefaultBrowser() }
+                    } else {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    }
+                }
+                Toggle("Launch at login", isOn: Binding(
+                    get: { launchAtLogin },
+                    set: { setLaunchAtLogin($0) }))
+                if let loginError {
+                    Text(loginError).font(.caption).foregroundStyle(.red)
+                }
+            }
+
+            Section {
+                ActionPicker(title: "Links without a matching rule", action: $state.config.defaultAction)
+                Picker("Always ask when holding", selection: $state.config.promptModifier) {
+                    ForEach(ModifierKey.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Remove tracking parameters (utm_*, fbclid, gclid, …)", isOn: $state.config.stripTracking)
+            }
+
+            Section("Try a link") {
+                TextField("URL", text: $testURL, prompt: Text("https://github.com/…"))
+                    .autocorrectionDisabled()
+                if let verdict = testVerdict {
+                    Text(verdict).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var testVerdict: String? {
+        var text = testURL.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        if !text.contains("://") { text = "https://" + text }
+        guard let url = URL(string: text), url.host != nil else { return "Not a valid URL." }
+        let result = Router.resolve(url: url, sourceApp: nil, config: state.config)
+        let via = result.rule.map { "Rule “\($0.name)”" } ?? "No rule matches (default)"
+        return "\(via) → \(state.name(for: result.action)). Rules limited to a source app are skipped here."
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch {
+            loginError = "Couldn't change the login item: \(error.localizedDescription)"
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}
+
+/// "Ask me" / browser / profile menu, plus a button to pick any other app.
+private struct ActionPicker: View {
+    @EnvironmentObject var state: AppState
+    let title: String
+    @Binding var action: Action
+
+    private var choices: [Action] {
+        var list = state.options.map { Action.open($0.target) }
+        if case .open = action, !list.contains(action) { list.append(action) }
+        return list
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                Picker("", selection: $action) {
+                    Text("Ask me each time").tag(Action.prompt)
+                    Divider()
+                    ForEach(choices, id: \.self) { Text(state.name(for: $0)).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Button("Other App…") {
+                    if let id = AppChooser.chooseApp() { action = .open(Target(bundleID: id)) }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Rules
+
+private struct RulesTab: View {
+    @EnvironmentObject var state: AppState
+    @State private var selection: Rule.ID?
+    @State private var editing: Rule?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List(selection: $selection) {
+                ForEach($state.config.rules) { $rule in
+                    RuleRow(rule: $rule).tag(rule.id)
+                }
+                .onMove { state.config.rules.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .contextMenu(forSelectionType: Rule.ID.self) { ids in
+                if let id = ids.first {
+                    Button("Edit…") { edit(id) }
+                    Button("Delete") { delete(id) }
+                }
+            } primaryAction: { ids in
+                if let id = ids.first { edit(id) }
+            }
+            .overlay {
+                if state.config.rules.isEmpty {
+                    Text("No rules yet.\nAdd one to send certain links to a specific browser.")
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                }
+            }
+
+            Divider()
+            HStack {
+                Button { editing = Rule() } label: { Image(systemName: "plus") }
+                Button { if let selection { delete(selection) } } label: { Image(systemName: "minus") }
+                    .disabled(selection == nil)
+                Button("Edit…") { if let selection { edit(selection) } }
+                    .disabled(selection == nil)
+                Spacer()
+                Text("Checked top to bottom; the first match wins. Drag to reorder.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(10)
+        }
+        .sheet(item: $editing) { rule in
+            RuleEditor(rule: rule) { saved in
+                if let index = state.config.rules.firstIndex(where: { $0.id == saved.id }) {
+                    state.config.rules[index] = saved
+                } else {
+                    state.config.rules.append(saved)
+                }
+                selection = saved.id
+            }
+            .environmentObject(state)
+        }
+    }
+
+    private func edit(_ id: Rule.ID) {
+        editing = state.config.rules.first { $0.id == id }
+    }
+
+    private func delete(_ id: Rule.ID) {
+        state.config.rules.removeAll { $0.id == id }
+        if selection == id { selection = nil }
+    }
+}
+
+private struct RuleRow: View {
+    @EnvironmentObject var state: AppState
+    @Binding var rule: Rule
+
+    private var summary: String {
+        var parts: [String] = []
+        let patterns = rule.patterns.map(\.value).filter { !$0.isEmpty }
+        if !patterns.isEmpty { parts.append(patterns.joined(separator: ", ")) }
+        if !rule.sourceApps.isEmpty {
+            parts.append("from " + rule.sourceApps.map { state.name(for: Target(bundleID: $0)) }.joined(separator: ", "))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    var body: some View {
+        HStack {
+            Toggle("", isOn: $rule.enabled).labelsHidden()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(rule.name)
+                Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer()
+            Text("→ " + state.name(for: rule.action)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .opacity(rule.enabled ? 1 : 0.5)
+        .padding(.vertical, 2)
+    }
+}
+
+private struct RuleEditor: View {
+    @EnvironmentObject var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State var rule: Rule
+    let onSave: (Rule) -> Void
+
+    private var filledPatterns: [URLPattern] {
+        rule.patterns.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    private var problem: String? {
+        if filledPatterns.isEmpty && rule.sourceApps.isEmpty { return "Add a URL pattern or a source app." }
+        if filledPatterns.contains(where: { !Matcher.isValid($0) }) { return "One of the regexes isn't valid." }
+        return nil
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    TextField("Name", text: $rule.name, prompt: Text("Optional"))
+                    ActionPicker(title: "Open in", action: $rule.action)
+                }
+
+                Section("When the URL matches any of") {
+                    ForEach($rule.patterns) { $pattern in
+                        HStack {
+                            Picker("", selection: $pattern.kind) {
+                                ForEach(MatchKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            .labelsHidden().frame(width: 140)
+                            TextField("", text: $pattern.value, prompt: Text(pattern.kind.placeholder))
+                                .labelsHidden().autocorrectionDisabled()
+                            Button {
+                                rule.patterns.removeAll { $0.id == pattern.id }
+                            } label: { Image(systemName: "minus.circle") }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    Button("Add Pattern") { rule.patterns.append(URLPattern()) }
+                }
+
+                Section("And the link was clicked in (optional)") {
+                    ForEach(rule.sourceApps, id: \.self) { id in
+                        HStack {
+                            if let url = BrowserCatalog.appURL(bundleID: id) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                                    .resizable().frame(width: 18, height: 18)
+                            }
+                            Text(state.name(for: Target(bundleID: id)))
+                            Spacer()
+                            Button {
+                                rule.sourceApps.removeAll { $0 == id }
+                            } label: { Image(systemName: "minus.circle") }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    Menu("Add App") {
+                        ForEach(runningApps, id: \.id) { app in
+                            Button(app.name) { addSource(app.id) }
+                        }
+                        Divider()
+                        Button("Choose…") { if let id = AppChooser.chooseApp() { addSource(id) } }
+                    }
+                    .fixedSize()
+                }
+            }
+            .formStyle(.grouped)
+
+            Divider()
+            HStack {
+                if let problem { Text(problem).font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") { save() }.keyboardShortcut(.defaultAction).disabled(problem != nil)
+            }
+            .padding(12)
+        }
+        .frame(width: 600, height: 520)
+        .onAppear { if rule.patterns.isEmpty && rule.sourceApps.isEmpty { rule.patterns = [URLPattern()] } }
+    }
+
+    private var runningApps: [(id: String, name: String)] {
+        NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { app in
+                guard let id = app.bundleIdentifier, !rule.sourceApps.contains(id) else { return nil }
+                return (id, app.localizedName ?? id)
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func addSource(_ id: String) {
+        if !rule.sourceApps.contains(id) { rule.sourceApps.append(id) }
+    }
+
+    private func save() {
+        var saved = rule
+        saved.patterns = filledPatterns.map {
+            URLPattern(id: $0.id, kind: $0.kind, value: $0.value.trimmingCharacters(in: .whitespaces))
+        }
+        saved.name = saved.name.trimmingCharacters(in: .whitespaces)
+        if saved.name.isEmpty {
+            saved.name = saved.patterns.first?.value
+                ?? saved.sourceApps.first.map { "From " + state.name(for: Target(bundleID: $0)) }
+                ?? "Rule"
+        }
+        onSave(saved)
+        dismiss()
+    }
+}
+
+// MARK: - Browsers
+
+private struct BrowsersTab: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List(state.options) { option in
+                HStack {
+                    Image(nsImage: option.icon).resizable().frame(width: 24, height: 24)
+                    Text(option.name)
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { state.isShownInPicker(option.target) },
+                        set: { state.config.pickerOverrides[option.target.key] = $0 }))
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                }
+                .padding(.leading, option.target.profile == nil ? 0 : 20)
+            }
+            Divider()
+            HStack {
+                Text("Switched-on entries appear in the picker and the menu-bar menu. Rules can use any of them.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Rescan") { state.refresh() }
+            }
+            .padding(10)
+        }
+    }
+}

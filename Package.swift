@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     targets: [
         .target(name: "SwitchyardCore"),
+        .executableTarget(name: "Switchyard", dependencies: ["SwitchyardCore"]),
         .testTarget(name: "SwitchyardCoreTests", dependencies: ["SwitchyardCore"]),
     ]
 )
