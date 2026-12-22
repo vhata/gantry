@@ -2,3 +2,51 @@
 
 A small menu-bar app that registers as your default browser and forwards each link to the
 browser you actually want, based on rules — or asks you with a picker at the mouse pointer.
+
+## Install
+
+    ./scripts/build-app.sh install
+
+This builds `build/Switchyard.app`, copies it to `/Applications`, and launches it. On first
+launch Settings opens: click **Make Default…** and confirm the macOS prompt. Needs macOS 13+
+and the Swift toolchain (Command Line Tools are enough; Xcode isn't required).
+
+## How a link is routed
+
+1. If the "always ask" modifier key (default: fn) is held, show the picker.
+2. Otherwise the first enabled rule that matches wins (top to bottom).
+3. Otherwise the default action applies: a fixed browser, or the picker.
+
+A rule matches when any of its URL patterns match **and** (if it lists source apps) the link
+was clicked in one of them. A rule can have only patterns, only source apps, or both.
+
+| Pattern kind    | Example                         | Matches                                           |
+|-----------------|---------------------------------|---------------------------------------------------|
+| Domain          | `github.com`                    | that host and all its subdomains                  |
+| URL contains    | `/pull/`                        | the text anywhere in the URL                      |
+| URL starts with | `https://example.com/docs`      | URLs beginning with the text                      |
+| Wildcard        | `*.example.com`                 | host only (no `/` in the pattern)                 |
+|                 | `example.com/admin/*`           | URL without its scheme                            |
+|                 | `http://*`                      | whole URL (pattern includes a scheme)             |
+| Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, case-insensitive                     |
+
+Targets can be any installed browser, a specific profile of a Chromium-family browser
+(Chrome, Vivaldi, Brave, Edge, Chromium), any other app via **Other App…**, or "Ask me".
+
+In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the link; Esc cancels.
+
+## Other bits
+
+- Tracking parameters (`utm_*`, `fbclid`, `gclid`, …) are stripped before opening (toggle in General).
+- The menu-bar menu switches the default action quickly.
+- Settings live in `~/Library/Application Support/Switchyard/config.json`.
+- Opening Switchyard again while it's running shows Settings.
+
+## Development
+
+    swift build              # debug build
+    ./scripts/test.sh        # unit tests for matching, routing, URL cleaning
+    ./scripts/build-app.sh   # release .app in build/
+
+`Sources/SwitchyardCore` holds the pure logic (models, matcher, router, cleaner);
+`Sources/Switchyard` is the AppKit/SwiftUI app.
