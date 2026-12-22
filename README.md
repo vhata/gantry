@@ -11,6 +11,9 @@ This builds `build/Switchyard.app`, copies it to `/Applications`, and launches i
 launch Settings opens: click **Make Default…** and confirm the macOS prompt. Needs macOS 13+
 and the Swift toolchain (Command Line Tools are enough; Xcode isn't required).
 
+There is no prebuilt download: the app is ad-hoc signed on your own machine by the build
+script, which is fine for running it locally but not for handing the built app to someone else.
+
 ## How a link is routed
 
 1. If the "always ask" modifier key (default: fn) is held, show the picker.
