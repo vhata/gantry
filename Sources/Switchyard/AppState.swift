@@ -3,15 +3,25 @@ import SwitchyardCore
 
 final class AppState: ObservableObject {
     @Published var config: Config {
-        didSet { if config != oldValue { save() } }
+        didSet { if config != oldValue && !isReloading { save() } }
     }
     @Published private(set) var options: [BrowserOption] = []
     @Published private(set) var isDefaultBrowser = false
     let isFirstRun: Bool
 
-    static let configURL: URL = FileManager.default
-        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Switchyard/config.json")
+    /// Bytes of config.json as we last read or wrote them, to tell outside edits from our own saves.
+    private var lastSeenData: Data?
+    private var isReloading = false
+    private var watcher: DirectoryWatcher?
+
+    /// `SWITCHYARD_CONFIG_DIR` points a test run at a scratch directory instead of the real settings.
+    static let configURL: URL = {
+        let directory =
+            ProcessInfo.processInfo.environment["SWITCHYARD_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Switchyard")
+        return directory.appendingPathComponent("config.json")
+    }()
 
     init() {
         let url = Self.configURL
@@ -19,6 +29,7 @@ final class AppState: ObservableObject {
             isFirstRun = false
             if let loaded = try? JSONDecoder().decode(Config.self, from: data) {
                 config = loaded
+                lastSeenData = data
             } else {
                 // Keep the unreadable file around rather than silently overwriting it.
                 let backup = url.deletingLastPathComponent().appendingPathComponent("config.unreadable.json")
@@ -40,6 +51,26 @@ final class AppState: ObservableObject {
             save()
         }
         refresh()
+        watcher = DirectoryWatcher(directory: url.deletingLastPathComponent()) { [weak self] in
+            self?.reloadIfChangedOnDisk()
+        }
+    }
+
+    /// Picks up edits made to config.json by something other than this app (an editor, a script,
+    /// a sync tool). Called when the directory changes and before the config is used.
+    func reloadIfChangedOnDisk() {
+        guard let data = try? Data(contentsOf: Self.configURL), data != lastSeenData else { return }
+        lastSeenData = data
+        guard let loaded = try? JSONDecoder().decode(Config.self, from: data) else {
+            NSLog("Switchyard: config.json was changed but can't be read; keeping the settings in memory")
+            return
+        }
+        guard loaded != config else { return }
+        isReloading = true
+        config = loaded
+        isReloading = false
+        NSLog("Switchyard: reloaded config.json after an outside change")
+        refresh()
     }
 
     private func save() {
@@ -49,7 +80,9 @@ final class AppState: ObservableObject {
             try FileManager.default.createDirectory(
                 at: Self.configURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true)
-            try encoder.encode(config).write(to: Self.configURL, options: .atomic)
+            let data = try encoder.encode(config)
+            try data.write(to: Self.configURL, options: .atomic)
+            lastSeenData = data
         } catch {
             NSLog("Switchyard: could not save config: \(error.localizedDescription)")
         }
@@ -100,5 +133,39 @@ final class AppState: ObservableObject {
         case .prompt: return "Ask me each time"
         case .open(let target): return name(for: target)
         }
+    }
+}
+
+/// Calls back on the main queue shortly after anything inside a directory changes.
+private final class DirectoryWatcher {
+    private var stream: FSEventStreamRef?
+    private let onChange: () -> Void
+
+    init(directory: URL, onChange: @escaping () -> Void) {
+        self.onChange = onChange
+        var context = FSEventStreamContext(
+            version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
+            retain: nil, release: nil, copyDescription: nil)
+        let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
+            guard let info else { return }
+            Unmanaged<DirectoryWatcher>.fromOpaque(info).takeUnretainedValue().onChange()
+        }
+        // File-level events, so edits made in place are seen as well as atomic replacements.
+        let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)
+        guard
+            let stream = FSEventStreamCreate(
+                nil, callback, &context, [directory.path] as CFArray,
+                FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.3, flags)
+        else { return }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+        self.stream = stream
+    }
+
+    deinit {
+        guard let stream else { return }
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
     }
 }
