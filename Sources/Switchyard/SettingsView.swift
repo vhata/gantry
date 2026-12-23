@@ -387,9 +387,12 @@ private struct BrowsersTab: View {
             }
             Divider()
             HStack {
-                Text("Switched-on entries appear in the picker and the menu-bar menu. Rules can use any of them.")
+                Text("Switched-on entries appear in the picker and the menu-bar menu. Rules can use any app.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                Button("Add App…") {
+                    if let id = AppChooser.chooseApp() { state.addToPicker(bundleID: id) }
+                }
                 Button("Rescan") { state.refresh() }
             }
             .padding(10)
