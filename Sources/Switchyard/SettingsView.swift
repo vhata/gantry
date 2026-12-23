@@ -14,8 +14,9 @@ final class SettingsWindowController {
     func show() {
         state.refresh()
         if window == nil {
-            let w = NSWindow(contentViewController:
-                NSHostingController(rootView: SettingsView().environmentObject(state)))
+            let w = NSWindow(
+                contentViewController:
+                    NSHostingController(rootView: SettingsView().environmentObject(state)))
             w.title = "Switchyard"
             w.styleMask = [.titled, .closable, .miniaturizable]
             w.isReleasedWhenClosed = false
@@ -50,18 +51,22 @@ private struct GeneralTab: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent(state.isDefaultBrowser
-                               ? "Switchyard is your default browser."
-                               : "Switchyard is not your default browser, so it won't see any links.") {
+                LabeledContent(
+                    state.isDefaultBrowser
+                        ? "Switchyard is your default browser."
+                        : "Switchyard is not your default browser, so it won't see any links."
+                ) {
                     if !state.isDefaultBrowser {
                         Button("Make Default…") { state.makeDefaultBrowser() }
                     } else {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     }
                 }
-                Toggle("Launch at login", isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { setLaunchAtLogin($0) }))
+                Toggle(
+                    "Launch at login",
+                    isOn: Binding(
+                        get: { launchAtLogin },
+                        set: { setLaunchAtLogin($0) }))
                 if let loginError {
                     Text(loginError).font(.caption).foregroundStyle(.red)
                 }
@@ -169,9 +174,17 @@ private struct RulesTab: View {
 
             Divider()
             HStack {
-                Button { editing = Rule() } label: { Image(systemName: "plus") }
-                Button { if let selection { delete(selection) } } label: { Image(systemName: "minus") }
-                    .disabled(selection == nil)
+                Button {
+                    editing = Rule()
+                } label: {
+                    Image(systemName: "plus")
+                }
+                Button {
+                    if let selection { delete(selection) }
+                } label: {
+                    Image(systemName: "minus")
+                }
+                .disabled(selection == nil)
                 Button("Edit…") { if let selection { edit(selection) } }
                     .disabled(selection == nil)
                 Spacer()
@@ -212,7 +225,8 @@ private struct RuleRow: View {
         let patterns = rule.patterns.map(\.value).filter { !$0.isEmpty }
         if !patterns.isEmpty { parts.append(patterns.joined(separator: ", ")) }
         if !rule.sourceApps.isEmpty {
-            parts.append("from " + rule.sourceApps.map { state.name(for: Target(bundleID: $0)) }.joined(separator: ", "))
+            parts.append(
+                "from " + rule.sourceApps.map { state.name(for: Target(bundleID: $0)) }.joined(separator: ", "))
         }
         return parts.joined(separator: " · ")
     }
@@ -267,8 +281,10 @@ private struct RuleEditor: View {
                                 .labelsHidden().autocorrectionDisabled()
                             Button {
                                 rule.patterns.removeAll { $0.id == pattern.id }
-                            } label: { Image(systemName: "minus.circle") }
-                                .buttonStyle(.borderless)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.borderless)
                         }
                     }
                     Button("Add Pattern") { rule.patterns.append(URLPattern()) }
@@ -285,8 +301,10 @@ private struct RuleEditor: View {
                             Spacer()
                             Button {
                                 rule.sourceApps.removeAll { $0 == id }
-                            } label: { Image(systemName: "minus.circle") }
-                                .buttonStyle(.borderless)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.borderless)
                         }
                     }
                     Menu("Add App") {
@@ -335,7 +353,8 @@ private struct RuleEditor: View {
         }
         saved.name = saved.name.trimmingCharacters(in: .whitespaces)
         if saved.name.isEmpty {
-            saved.name = saved.patterns.first?.value
+            saved.name =
+                saved.patterns.first?.value
                 ?? saved.sourceApps.first.map { "From " + state.name(for: Target(bundleID: $0)) }
                 ?? "Rule"
         }
@@ -356,10 +375,13 @@ private struct BrowsersTab: View {
                     Image(nsImage: option.icon).resizable().frame(width: 24, height: 24)
                     Text(option.name)
                     Spacer()
-                    Toggle("", isOn: Binding(
-                        get: { state.isShownInPicker(option.target) },
-                        set: { state.config.pickerOverrides[option.target.key] = $0 }))
-                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { state.isShownInPicker(option.target) },
+                            set: { state.config.pickerOverrides[option.target.key] = $0 })
+                    )
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
                 }
                 .padding(.leading, option.target.profile == nil ? 0 : 20)
             }

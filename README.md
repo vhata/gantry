@@ -50,7 +50,8 @@ In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the li
     swift build              # debug build
     ./scripts/test.sh        # unit tests for matching, routing, URL cleaning
     ./scripts/build-app.sh   # release .app in build/
-    ./scripts/check.sh       # both of the above; run before committing
+    ./scripts/format.sh      # reformat the Swift sources
+    ./scripts/check.sh       # every check; run before committing
 
 `Sources/SwitchyardCore` holds the pure logic (models, matcher, router, cleaner);
 `Sources/Switchyard` is the AppKit/SwiftUI app.

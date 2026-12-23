@@ -32,7 +32,8 @@ final class AppState: ObservableObject {
             var fresh = Config()
             // Start out sending everything to whatever the default browser was before us.
             if let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
-               let id = Bundle(url: current)?.bundleIdentifier, id != BrowserCatalog.ownBundleID {
+                let id = Bundle(url: current)?.bundleIdentifier, id != BrowserCatalog.ownBundleID
+            {
                 fresh.defaultAction = .open(Target(bundleID: id))
             }
             config = fresh
@@ -45,8 +46,9 @@ final class AppState: ObservableObject {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         do {
-            try FileManager.default.createDirectory(at: Self.configURL.deletingLastPathComponent(),
-                                                    withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: Self.configURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
             try encoder.encode(config).write(to: Self.configURL, options: .atomic)
         } catch {
             NSLog("Switchyard: could not save config: \(error.localizedDescription)")
@@ -61,7 +63,8 @@ final class AppState: ObservableObject {
     }
 
     func makeDefaultBrowser() {
-        NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "http") { [weak self] error in
+        NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "http") {
+            [weak self] error in
             if let error { NSLog("Switchyard: set default failed: \(error.localizedDescription)") }
             DispatchQueue.main.async { self?.refresh() }
         }

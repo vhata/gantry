@@ -14,6 +14,7 @@ step() {
 }
 
 step "shell scripts" ./scripts/lint-scripts.sh
+step "formatting" ./scripts/format.sh --check
 step "compiler warnings" swift build -Xswiftc -warnings-as-errors
 step "tests" ./scripts/test.sh
 step "app bundle" ./scripts/build-app.sh

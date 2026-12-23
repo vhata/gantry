@@ -59,10 +59,12 @@ the first failing step and names it:
 
 1. `shellcheck` over `scripts/` (install it with `brew install shellcheck`;
    a missing tool fails the gate rather than skipping the step)
-2. a build with compiler warnings treated as errors
-3. the unit tests
-4. the release app bundle
-5. the bundle's contents: identifier, URL schemes, document types, executable,
+2. Swift formatting (`scripts/format.sh --check`; run `scripts/format.sh` to
+   fix it)
+3. a build with compiler warnings treated as errors
+4. the unit tests
+5. the release app bundle
+6. the bundle's contents: identifier, URL schemes, document types, executable,
    icon and signature
 
 CI runs this same script on every pull request and every push to `main`
@@ -75,6 +77,11 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   `xcodebuild` is not required.
 - A run that collects no tests fails. Never delete, skip or loosen a test to
   get a change through; report the failure instead.
+- Formatting is whatever `swift-format` produces with the settings in
+  `.swift-format`. Do not hand-align code or argue with it; change the
+  configuration in its own commit if the style should change. The formatter
+  version follows the Swift toolchain, so a newer toolchain can disagree with
+  CI's. If the two differ, CI's verdict stands.
 - A new kind of check goes in its own script under `scripts/` and is added to
   `check.sh`, so people, hooks and CI all run the same thing.
 - `check.sh` cannot see the UI. Anything visual is checked by running the app

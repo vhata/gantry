@@ -65,7 +65,9 @@ public enum Matcher {
         let body = pattern.components(separatedBy: "*")
             .map(NSRegularExpression.escapedPattern(for:))
             .joined(separator: ".*")
-        guard let re = try? NSRegularExpression(pattern: "^" + body + "$", options: [.caseInsensitive]) else { return false }
+        guard let re = try? NSRegularExpression(pattern: "^" + body + "$", options: [.caseInsensitive]) else {
+            return false
+        }
         return re.firstMatch(in: subject, range: NSRange(subject.startIndex..., in: subject)) != nil
     }
 }

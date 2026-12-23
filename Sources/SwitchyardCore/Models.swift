@@ -26,9 +26,10 @@ extension Action: Codable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         if try c.decode(String.self, forKey: .type) == "open" {
-            self = .open(Target(
-                bundleID: try c.decode(String.self, forKey: .bundleID),
-                profile: try c.decodeIfPresent(String.self, forKey: .profile)))
+            self = .open(
+                Target(
+                    bundleID: try c.decode(String.self, forKey: .bundleID),
+                    profile: try c.decodeIfPresent(String.self, forKey: .profile)))
         } else {
             self = .prompt
         }
@@ -95,8 +96,10 @@ public struct Rule: Codable, Hashable, Identifiable, Sendable {
     public var sourceApps: [String]
     public var action: Action
 
-    public init(id: UUID = UUID(), name: String = "", enabled: Bool = true,
-                patterns: [URLPattern] = [], sourceApps: [String] = [], action: Action = .prompt) {
+    public init(
+        id: UUID = UUID(), name: String = "", enabled: Bool = true,
+        patterns: [URLPattern] = [], sourceApps: [String] = [], action: Action = .prompt
+    ) {
         self.id = id
         self.name = name
         self.enabled = enabled

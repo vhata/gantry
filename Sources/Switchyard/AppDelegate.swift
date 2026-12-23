@@ -21,8 +21,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "arrow.triangle.branch",
-                                           accessibilityDescription: "Switchyard")
+        statusItem.button?.image = NSImage(
+            systemSymbolName: "arrow.triangle.branch",
+            accessibilityDescription: "Switchyard")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -39,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func handleGetURL(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
         guard let string = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
-              let url = URL(string: string) else { return }
+            let url = URL(string: string)
+        else { return }
         let pid = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value
         let source = pid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
         route(url, source: source)
@@ -54,8 +56,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let scheme = original.scheme?.lowercased(), ["http", "https", "file"].contains(scheme) else { return }
         let config = state.config
         let url = config.stripTracking ? URLCleaner.clean(original) : original
-        let resolution = Router.resolve(url: url, sourceApp: source,
-                                        forcePrompt: config.promptModifier.isHeld, config: config)
+        let resolution = Router.resolve(
+            url: url, sourceApp: source,
+            forcePrompt: config.promptModifier.isHeld, config: config)
         if case .open(let target) = resolution.action, Launcher.open(url, target: target) { return }
         // Asked to prompt, or the chosen app is gone.
         pending.append(url)
@@ -77,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if let choice {
                 Launcher.open(url, target: choice.target)
             } else if self.pending.isEmpty, !self.settings.isVisible {
-                NSApp.hide(nil) // give focus back to whatever was in front
+                NSApp.hide(nil)  // give focus back to whatever was in front
             }
             DispatchQueue.main.async { self.showNextPicker() }
         }
@@ -95,7 +98,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         header.isEnabled = false
         menu.addItem(header)
         for (index, action) in menuActions.enumerated() {
-            let item = NSMenuItem(title: state.name(for: action), action: #selector(chooseDefault(_:)), keyEquivalent: "")
+            let item = NSMenuItem(
+                title: state.name(for: action), action: #selector(chooseDefault(_:)), keyEquivalent: "")
             item.target = self
             item.tag = index
             item.state = action == state.config.defaultAction ? .on : .off
@@ -110,7 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
-        menu.addItem(NSMenuItem(title: "Quit Switchyard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(
+            NSMenuItem(title: "Quit Switchyard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func chooseDefault(_ sender: NSMenuItem) {
@@ -126,7 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit Switchyard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(
+            withTitle: "Quit Switchyard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
