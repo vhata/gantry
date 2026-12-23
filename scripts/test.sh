@@ -2,7 +2,7 @@
 # Runs the unit tests. Extra arguments are passed to `swift test`.
 # Fails if no tests ran: an empty suite has verified nothing.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 # With only the Command Line Tools installed (no Xcode), Swift Testing isn't on
 # the default search path, so point at it explicitly.

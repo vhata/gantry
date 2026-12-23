@@ -57,10 +57,12 @@ and include its ID in the commit message.
 Run `./scripts/check.sh` from the repository root. It must pass. It stops at
 the first failing step and names it:
 
-1. a build with compiler warnings treated as errors
-2. the unit tests
-3. the release app bundle
-4. the bundle's contents: identifier, URL schemes, document types, executable,
+1. `shellcheck` over `scripts/` (install it with `brew install shellcheck`;
+   a missing tool fails the gate rather than skipping the step)
+2. a build with compiler warnings treated as errors
+3. the unit tests
+4. the release app bundle
+5. the bundle's contents: identifier, URL schemes, document types, executable,
    icon and signature
 
 CI, once it exists, calls this same script, so a red CI run should never be

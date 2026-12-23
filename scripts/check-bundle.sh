@@ -26,10 +26,11 @@ grep -q "\"$EXPECTED_ID\"" Sources/Switchyard/Browsers.swift ||
 
 schemes=$(read_plist :CFBundleURLTypes)
 for scheme in http https; do
-  echo "$schemes" | grep -qx "[[:space:]]*$scheme" || fail "URL scheme '$scheme' is not declared"
+  grep -qx "[[:space:]]*$scheme" <<<"$schemes" || fail "URL scheme '$scheme' is not declared"
 done
 
-read_plist :CFBundleDocumentTypes | grep -q 'public.html' || fail "public.html document type is not declared"
+doctypes=$(read_plist :CFBundleDocumentTypes)
+grep -q 'public.html' <<<"$doctypes" || fail "public.html document type is not declared"
 
 exe=$(read_plist :CFBundleExecutable)
 [ -x "$APP/Contents/MacOS/$exe" ] || fail "executable '$exe' is missing from the bundle"

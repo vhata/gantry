@@ -2,7 +2,7 @@
 # Builds build/Switchyard.app.  `scripts/build-app.sh install` also copies it to
 # /Applications (replacing any previous copy) and launches it.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 APP=build/Switchyard.app
 swift build -c release
