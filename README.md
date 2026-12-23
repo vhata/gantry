@@ -3,6 +3,14 @@
 A small menu-bar app that registers as your default browser and forwards each link to the
 browser you actually want, based on rules — or asks you with a picker at the mouse pointer.
 
+<p align="center">
+  <img src="docs/images/picker.png" width="320" alt="The picker offering four browsers for a github.com link">
+</p>
+
+<p align="center">
+  <img src="docs/images/rules.png" width="640" alt="The Rules tab in Settings, listing seven rules and where each sends its links">
+</p>
+
 ## Install
 
     ./scripts/build-app.sh install
@@ -61,6 +69,7 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
     ./scripts/build-app.sh   # release .app in build/
     ./scripts/format.sh      # reformat the Swift sources
     ./scripts/check.sh       # every check; run before committing
+    ./scripts/screenshots.sh # regenerate the pictures above from made-up rules
 
 `Sources/GantryCore` holds the pure logic (models, matcher, router, cleaner);
 `Sources/Gantry` is the AppKit/SwiftUI app.

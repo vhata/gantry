@@ -35,13 +35,6 @@ Start: `AppState.pickerOptions` and the Browsers tab in `SettingsView.swift`.
 Done: entries can be reordered in Settings, the order is saved, and number keys
 follow it.
 
-### SY-9 README screenshots
-
-The README has no pictures of the picker or Settings.
-Start: run a build against scratch settings (`GANTRY_CONFIG_DIR`) holding
-made-up rules, never the owner's real ones, and capture its windows.
-Done: the README shows the picker and the Rules tab.
-
 ### SY-10 Downloadable release
 
 The app can only be built from source. A notarized build needs a paid Apple
