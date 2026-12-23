@@ -54,14 +54,40 @@ and include its ID in the commit message.
 
 ## Before committing
 
-Run `./scripts/test.sh` and `./scripts/build-app.sh` from the repository root.
-Both must pass. Use `scripts/test.sh` rather than `swift test`: with only the
-Command Line Tools installed, Swift Testing is not on the default search path
-and the script supplies it. There is no Xcode project and `xcodebuild` is not
-required.
+Run `./scripts/check.sh` from the repository root. It must pass. It runs the
+unit tests and then builds the release app bundle, stopping at the first
+failure and naming it. CI, once it exists, calls this same script, so a red CI
+run should never be news.
 
-Keep each commit building. The executable target cannot link until all of its
-files exist, so changes that span several app files land together.
+- To run only the tests, use `scripts/test.sh` rather than `swift test`. With
+  only the Command Line Tools installed, Swift Testing is not on the default
+  search path and the script supplies it. There is no Xcode project and
+  `xcodebuild` is not required.
+- A run that collects no tests fails. Never delete, skip or loosen a test to
+  get a change through; report the failure instead.
+- A new kind of check goes in its own script under `scripts/` and is added to
+  `check.sh`, so people, hooks and CI all run the same thing.
+- `check.sh` cannot see the UI. Anything visual is checked by running the app
+  from `build/`, or reported as unchecked.
+
+## Pull requests
+
+- One change does one thing. Something separately shippable that turns up on
+  the way becomes a `TODO.md` entry, not an extra commit.
+- Work happens on a branch. Adding or re-sorting `TODO.md` entries may go
+  straight to `main`; removing an entry happens in the change that does the
+  work.
+- Pull requests are squash-merged, so the description becomes the commit
+  message. Follow [the template](.github/pull_request_template.md): why, what
+  changed, validation. Write it for a `git log` reader and rewrite it whole
+  when the change is revised, rather than appending.
+- Validation lists the commands actually run and their results, a before and
+  after for behaviour changes, and what was not checked and why.
+- Keep each commit on the branch building. The executable target cannot link
+  until all of its files exist, so changes that span several app files land
+  together.
+- Merging, force-pushing and changing repository settings are the owner's.
+  Commit messages carry no `Co-Authored-By` trailer.
 
 ## Keeping this current
 

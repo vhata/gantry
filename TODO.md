@@ -95,9 +95,12 @@ follow it.
 ### SY-7 Continuous integration
 
 Nothing builds or tests pushes.
-Start: a GitHub Actions workflow on a macOS runner running `scripts/test.sh`
-and `scripts/build-app.sh`.
-Done: every push and pull request shows a passing or failing check.
+Start: a GitHub Actions workflow on a macOS runner that calls
+`scripts/check.sh`, triggered by pull requests and by pushes to `main`. Give
+the job a timeout, and cancel superseded runs on pull-request branches only,
+never on `main`.
+Done: every pull request and every push to `main` shows a passing or failing
+check.
 
 ### SY-8 Check the name
 
