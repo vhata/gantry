@@ -14,32 +14,7 @@ commit message.
 
 ## Blocked
 
-### SY-9 README screenshots
-
-The README has no pictures of the picker or Settings.
-Start: capture the picker and each Settings tab from an installed build.
-Done: the README shows the picker and the Rules tab.
-Blocked by: screen-recording permission for the agent's shell, or the owner
-taking the screenshots.
-
-### SY-10 Downloadable release
-
-The app can only be built from source because it is ad-hoc signed.
-Start: `scripts/build-app.sh` signing step.
-Done: a notarized build attached to a GitHub release, or a line in the README
-stating that build-from-source is the intended way to install.
-Blocked by: the owner deciding whether to pay for an Apple Developer account.
-
-### SY-11 Import from Velja in the app
-
-Velja rules were converted once by a throwaway script that handled only the
-`hostSuffix` and `regularExpression` matcher kinds.
-Start: Velja keeps rules as JSON strings under `rules` in
-`~/Library/Containers/com.sindresorhus.Velja/Data/Library/Preferences/com.sindresorhus.Velja.plist`.
-Done: an import command that maps every matcher kind Velja offers and reports
-what it could not carry over.
-Blocked by: the owner deciding whether attracting Velja users is a goal, and a
-sample of the other matcher kinds.
+Nothing blocked.
 
 ## Ready
 
@@ -59,3 +34,21 @@ Picker entries are alphabetical.
 Start: `AppState.pickerOptions` and the Browsers tab in `SettingsView.swift`.
 Done: entries can be reordered in Settings, the order is saved, and number keys
 follow it.
+
+### SY-9 README screenshots
+
+The README has no pictures of the picker or Settings.
+Start: run a build against scratch settings (`GANTRY_CONFIG_DIR`) holding
+made-up rules, never the owner's real ones, and capture its windows.
+Done: the README shows the picker and the Rules tab.
+
+### SY-10 Downloadable release
+
+The app can only be built from source. A notarized build needs a paid Apple
+Developer account, which the owner has ruled out. An ad-hoc signed build can
+still be published: macOS blocks its first launch until the user allows it
+under Privacy & Security or clears the quarantine attribute.
+Start: `scripts/build-app.sh`; package `build/Gantry.app` as a disk image or
+zip and attach it to a GitHub release.
+Done: a release has a downloadable build, and the README explains the
+first-launch step.
