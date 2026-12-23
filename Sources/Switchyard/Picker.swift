@@ -52,8 +52,10 @@ struct PickerView: View {
                 }
                 .padding(.horizontal, 8).padding(.vertical, 5)
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
-                .background(isSelected ? Color.accentColor : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(
+                    isSelected ? Color.accentColor : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
                 .contentShape(Rectangle())
                 .onHover { if $0 { model.selected = index } }
                 .onTapGesture { model.pick(index) }
@@ -109,9 +111,10 @@ final class PickerController: NSObject, NSWindowDelegate {
 
         let host = NSHostingView(rootView: PickerView(model: model))
         let size = host.fittingSize
-        let panel = PickerPanel(contentRect: NSRect(origin: .zero, size: size),
-                                styleMask: [.borderless, .nonactivatingPanel],
-                                backing: .buffered, defer: false)
+        let panel = PickerPanel(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
         panel.isFloatingPanel = true
         panel.level = .popUpMenu
         panel.isOpaque = false
@@ -153,10 +156,10 @@ final class PickerController: NSObject, NSWindowDelegate {
             return false
         }
         switch event.keyCode {
-        case 53: finish(nil)                       // esc
-        case 36, 76: model.pick(model.selected)    // return, enter
-        case 125, 48: model.move(1)                // down, tab
-        case 126: model.move(-1)                   // up
+        case 53: finish(nil)  // esc
+        case 36, 76: model.pick(model.selected)  // return, enter
+        case 125, 48: model.move(1)  // down, tab
+        case 126: model.move(-1)  // up
         default:
             guard let ch = event.charactersIgnoringModifiers, let n = Int(ch), n >= 1 else { return false }
             model.pick(n - 1)

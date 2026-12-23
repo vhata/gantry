@@ -39,17 +39,21 @@ enum BrowserCatalog {
     /// Apps registered for both http and https, excluding ourselves.
     static func installedBrowsers() -> [(bundleID: String, url: URL)] {
         let ws = NSWorkspace.shared
-        let httpIDs = Set(ws.urlsForApplications(toOpen: URL(string: "http://example.com")!)
-            .compactMap { Bundle(url: $0)?.bundleIdentifier })
+        let httpIDs = Set(
+            ws.urlsForApplications(toOpen: URL(string: "http://example.com")!)
+                .compactMap { Bundle(url: $0)?.bundleIdentifier })
         var seen = Set<String>()
         var result: [(String, URL)] = []
         for url in ws.urlsForApplications(toOpen: URL(string: "https://example.com")!) {
             guard let id = Bundle(url: url)?.bundleIdentifier, id != ownBundleID,
-                  httpIDs.contains(id), seen.insert(id).inserted else { continue }
+                httpIDs.contains(id), seen.insert(id).inserted
+            else { continue }
             // Prefer the copy LaunchServices would actually launch for this bundle ID.
             result.append((id, appURL(bundleID: id) ?? url))
         }
-        return result.sorted { appName(at: $0.1).localizedCaseInsensitiveCompare(appName(at: $1.1)) == .orderedAscending }
+        return result.sorted {
+            appName(at: $0.1).localizedCaseInsensitiveCompare(appName(at: $1.1)) == .orderedAscending
+        }
     }
 
     /// (directory name, display name) for each profile of a Chromium-family browser.
@@ -58,9 +62,10 @@ enum BrowserCatalog {
         let localState = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(rel).appendingPathComponent("Local State")
         guard let data = try? Data(contentsOf: localState),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let profile = json["profile"] as? [String: Any],
-              let cache = profile["info_cache"] as? [String: Any] else { return [] }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let profile = json["profile"] as? [String: Any],
+            let cache = profile["info_cache"] as? [String: Any]
+        else { return [] }
         return cache.map { dir, info in
             (dir, ((info as? [String: Any])?["name"] as? String) ?? dir)
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -74,8 +79,10 @@ enum BrowserCatalog {
             let profiles = chromiumProfiles(bundleID: id)
             if profiles.count > 1 {
                 for p in profiles {
-                    result.append(BrowserOption(target: Target(bundleID: id, profile: p.dir),
-                                                name: "\(name) — \(p.name)", appURL: url))
+                    result.append(
+                        BrowserOption(
+                            target: Target(bundleID: id, profile: p.dir),
+                            name: "\(name) — \(p.name)", appURL: url))
                 }
             }
         }
@@ -88,7 +95,8 @@ enum Launcher {
     @discardableResult
     static func open(_ url: URL, target: Target) -> Bool {
         guard target.bundleID != BrowserCatalog.ownBundleID,
-              let appURL = BrowserCatalog.appURL(bundleID: target.bundleID) else { return false }
+            let appURL = BrowserCatalog.appURL(bundleID: target.bundleID)
+        else { return false }
         let config = NSWorkspace.OpenConfiguration()
 
         if let profile = target.profile, BrowserCatalog.supportsProfiles(target.bundleID) {

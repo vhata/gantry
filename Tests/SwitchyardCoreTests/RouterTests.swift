@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import SwitchyardCore
 
 private func u(_ s: String) -> URL { URL(string: s)! }
@@ -64,6 +65,8 @@ private func p(_ kind: MatchKind, _ value: String) -> URLPattern { URLPattern(ki
     #expect(Router.resolve(url: pr, sourceApp: nil, config: config).action == chrome)
     #expect(Router.resolve(url: pr, sourceApp: nil, config: config).rule?.name == "first")
     #expect(Router.resolve(url: u("https://github.com/a"), sourceApp: nil, config: config).action == firefox)
-    #expect(Router.resolve(url: u("https://x.com"), sourceApp: nil, config: config) == Resolution(action: config.defaultAction, rule: nil))
+    #expect(
+        Router.resolve(url: u("https://x.com"), sourceApp: nil, config: config)
+            == Resolution(action: config.defaultAction, rule: nil))
     #expect(Router.resolve(url: pr, sourceApp: nil, forcePrompt: true, config: config).action == .prompt)
 }

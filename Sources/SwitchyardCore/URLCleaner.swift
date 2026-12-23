@@ -17,8 +17,9 @@ public enum URLCleaner {
 
     public static func clean(_ url: URL) -> URL {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-              var comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let items = comps.percentEncodedQueryItems else { return url }
+            var comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+            let items = comps.percentEncodedQueryItems
+        else { return url }
         let kept = items.filter { !isTracking($0.name) }
         guard kept.count != items.count else { return url }
         comps.percentEncodedQueryItems = kept.isEmpty ? nil : kept
