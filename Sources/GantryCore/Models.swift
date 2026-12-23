@@ -140,6 +140,9 @@ public struct Config: Codable, Equatable, Sendable {
     public var rules: [Rule] = []
     /// Target.key -> shown in picker. Missing = apps shown, profiles hidden.
     public var pickerOverrides: [String: Bool] = [:]
+    /// Target.keys in the order the user arranged them. Empty = apps by name, each followed by
+    /// its profiles. See `PickerOrder` for how this is combined with what is installed.
+    public var pickerOrder: [String] = []
 
     public init() {}
 
@@ -150,5 +153,6 @@ public struct Config: Codable, Equatable, Sendable {
         stripTracking = try c.decodeIfPresent(Bool.self, forKey: .stripTracking) ?? true
         rules = try c.decodeIfPresent([Rule].self, forKey: .rules) ?? []
         pickerOverrides = try c.decodeIfPresent([String: Bool].self, forKey: .pickerOverrides) ?? [:]
+        pickerOrder = try c.decodeIfPresent([String].self, forKey: .pickerOrder) ?? []
     }
 }

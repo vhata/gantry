@@ -28,13 +28,6 @@ step in the core.
 Done: each of the four link types opens in its app when the app is installed,
 with tests for the rewrites.
 
-### SY-6 Picker order cannot be changed
-
-Picker entries are alphabetical.
-Start: `AppState.pickerOptions` and the Browsers tab in `SettingsView.swift`.
-Done: entries can be reordered in Settings, the order is saved, and number keys
-follow it.
-
 ### SY-10 Downloadable release
 
 The app can only be built from source. A notarized build needs a paid Apple

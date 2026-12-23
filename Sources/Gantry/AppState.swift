@@ -5,7 +5,8 @@ final class AppState: ObservableObject {
     @Published var config: Config {
         didSet { if config != oldValue && !isReloading { save() } }
     }
-    @Published private(set) var options: [BrowserOption] = []
+    /// Installed browsers and profiles as last scanned: apps by name, each followed by its profiles.
+    @Published private(set) var catalog: [BrowserOption] = []
     @Published private(set) var isDefaultBrowser = false
     let isFirstRun: Bool
 
@@ -117,7 +118,7 @@ final class AppState: ObservableObject {
         let added = Set(
             config.pickerOverrides.filter(\.value).keys
                 .map { String($0.split(separator: "#", maxSplits: 1)[0]) })
-        options = BrowserCatalog.options(alsoInclude: added)
+        catalog = BrowserCatalog.options(alsoInclude: added)
         let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
         isDefaultBrowser = current.flatMap { Bundle(url: $0)?.bundleIdentifier } == BrowserCatalog.ownBundleID
     }
@@ -140,7 +141,26 @@ final class AppState: ObservableObject {
         config.pickerOverrides[target.key] ?? (target.profile == nil)
     }
 
+    /// Every browser and profile, in the order the user arranged them (`Config.pickerOrder`).
+    var options: [BrowserOption] {
+        let byKey = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return PickerOrder.arrange(available: catalog.map(\.id), saved: config.pickerOrder)
+            .compactMap { byKey[$0] }
+    }
+
+    /// The entries switched on for the picker and the menu-bar menu. Hidden entries keep their
+    /// place in `options`, so switching one back on does not move it.
     var pickerOptions: [BrowserOption] { options.filter { isShownInPicker($0.target) } }
+
+    /// Saves the order the user dragged the entries into. `keys` are `Target.key`s.
+    func setOrder(_ keys: [String]) {
+        config.pickerOrder = PickerOrder.saving(shown: keys, previous: config.pickerOrder)
+    }
+
+    /// Goes back to apps by name, each followed by its profiles.
+    func resetOrder() {
+        config.pickerOrder = []
+    }
 
     func name(for target: Target) -> String {
         if let option = options.first(where: { $0.target == target }) { return option.name }
