@@ -61,8 +61,17 @@ and include its ID in the commit message.
 - Sending a test link through the app opens a real tab in a real browser.
   Use `GANTRY_CONFIG_DIR` for test runs so the owner's settings are not
   touched.
-- Screen capture needs a permission that agent shells usually lack. If you
-  could not see the window, say the UI is unverified rather than guessing.
+- To see the UI, run a build against scratch settings and capture its windows.
+  `scripts/ui-probe.swift` lists a process's windows and delivers a link to
+  that process only; `open <url>` would go to the installed copy instead.
+  `scripts/screenshots.sh` shows the whole sequence, including clicking a
+  Settings tab through System Events addressed by process id. The shell needs
+  Screen Recording and Accessibility permission. If you could not see the
+  window, say the UI is unverified rather than guessing.
+- The README pictures come from `scripts/screenshots.sh` and the made-up rules
+  in `docs/demo-config.json`. Never capture the owner's real settings: their
+  rules name the sites and tools they use. Rerun the script when the picker or
+  the Rules tab changes.
 
 ## Before committing
 

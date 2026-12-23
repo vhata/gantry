@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-PATHS=(Package.swift Sources Tests scripts/make-icon.swift)
+PATHS=(Package.swift Sources Tests scripts/make-icon.swift scripts/ui-probe.swift)
 
 if [ "${1:-}" = "--check" ]; then
   if ! swift format lint --strict --recursive "${PATHS[@]}"; then

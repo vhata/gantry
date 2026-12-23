@@ -1,0 +1,137 @@
+{
+  "defaultAction": {
+    "bundleID": "com.apple.Safari",
+    "type": "open"
+  },
+  "pickerOverrides": {
+    "io.island.Island": false
+  },
+  "promptModifier": "function",
+  "rules": [
+    {
+      "action": {
+        "type": "default"
+      },
+      "enabled": true,
+      "id": "D021E553-9ECF-4416-AD4F-B68D10A53EB7",
+      "name": "Maps stays in the default",
+      "patterns": [
+        {
+          "id": "86DA014D-47A3-4343-A872-55E94B346258",
+          "kind": "domain",
+          "value": "maps.google.com"
+        }
+      ],
+      "sourceApps": []
+    },
+    {
+      "action": {
+        "bundleID": "com.google.Chrome",
+        "type": "open"
+      },
+      "enabled": true,
+      "id": "0D2B6134-08C4-4BE8-8368-A630D5895B06",
+      "name": "Google Workspace",
+      "patterns": [
+        {
+          "id": "D2A79619-6D77-42DF-A8F3-314A1F2ABEF7",
+          "kind": "domain",
+          "value": "google.com"
+        }
+      ],
+      "sourceApps": []
+    },
+    {
+      "action": {
+        "bundleID": "com.apple.Safari",
+        "type": "open"
+      },
+      "enabled": true,
+      "id": "926B150A-6641-4329-B1FF-9FDFAA42A654",
+      "name": "Video",
+      "patterns": [
+        {
+          "id": "CDE33B16-2021-4DF6-B154-D4A9B7E9AEC4",
+          "kind": "domain",
+          "value": "youtube.com"
+        },
+        {
+          "id": "E8B16B45-232F-4900-91CB-6DA6A91F34D2",
+          "kind": "domain",
+          "value": "vimeo.com"
+        }
+      ],
+      "sourceApps": []
+    },
+    {
+      "action": {
+        "bundleID": "com.google.Chrome",
+        "type": "open"
+      },
+      "enabled": true,
+      "id": "84515904-4477-46B3-BA33-45A5D5D5843C",
+      "name": "GitHub from Slack",
+      "patterns": [
+        {
+          "id": "07D036FD-4F07-4BED-B6D2-48C2A94E64A8",
+          "kind": "domain",
+          "value": "github.com"
+        }
+      ],
+      "sourceApps": [
+        "com.tinyspeck.slackmacgap"
+      ]
+    },
+    {
+      "action": {
+        "type": "prompt"
+      },
+      "enabled": true,
+      "id": "E45A9022-620A-4908-AC72-25B626254B76",
+      "name": "GitHub from anywhere else",
+      "patterns": [
+        {
+          "id": "50B7D31E-CD35-4E1B-890A-AF8449E4E7FB",
+          "kind": "domain",
+          "value": "github.com"
+        }
+      ],
+      "sourceApps": []
+    },
+    {
+      "action": {
+        "bundleID": "org.mozilla.firefox",
+        "type": "open"
+      },
+      "enabled": false,
+      "id": "8448FE42-372C-4AC7-A302-FFFE6A4A9018",
+      "name": "Local development",
+      "patterns": [
+        {
+          "id": "1B86C4F6-917B-4D9D-BCDA-8DE4E275ED51",
+          "kind": "wildcard",
+          "value": "http://localhost*"
+        },
+        {
+          "id": "57E6AA8E-BAE7-457D-A331-46185136810F",
+          "kind": "regex",
+          "value": "^https?://127\\.0\\.0\\.1(:\\d+)?/"
+        }
+      ],
+      "sourceApps": []
+    },
+    {
+      "action": {
+        "type": "prompt"
+      },
+      "enabled": true,
+      "id": "E17769BC-03FA-48D5-8378-6BF7F1F5715F",
+      "name": "Links from Mail",
+      "patterns": [],
+      "sourceApps": [
+        "com.apple.mail"
+      ]
+    }
+  ],
+  "stripTracking": true
+}
