@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Switchyard</string>
-    <key>CFBundleDisplayName</key><string>Switchyard</string>
-    <key>CFBundleIdentifier</key><string>net.vhata.switchyard</string>
-    <key>CFBundleExecutable</key><string>Switchyard</string>
+    <key>CFBundleName</key><string>Gantry</string>
+    <key>CFBundleDisplayName</key><string>Gantry</string>
+    <key>CFBundleIdentifier</key><string>net.vhata.gantry</string>
+    <key>CFBundleExecutable</key><string>Gantry</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>

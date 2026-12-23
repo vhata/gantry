@@ -1,13 +1,13 @@
 #!/bin/bash
-# Verifies the things macOS needs before it will treat build/Switchyard.app as
+# Verifies the things macOS needs before it will treat build/Gantry.app as
 # a browser. None of this is covered by the unit tests, and getting it wrong
 # fails silently: the app just stops being offered as a default browser.
 # Run scripts/build-app.sh first.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-EXPECTED_ID=net.vhata.switchyard
-APP=build/Switchyard.app
+EXPECTED_ID=net.vhata.gantry
+APP=build/Gantry.app
 PLIST=$APP/Contents/Info.plist
 failed=0
 
@@ -21,8 +21,8 @@ id=$(read_plist :CFBundleIdentifier)
 [ "$id" = "$EXPECTED_ID" ] || fail "bundle identifier is '$id', expected '$EXPECTED_ID'"
 
 # The app falls back to a hard-coded identifier when it cannot read its own.
-grep -q "\"$EXPECTED_ID\"" Sources/Switchyard/Browsers.swift ||
-  fail "Sources/Switchyard/Browsers.swift does not mention $EXPECTED_ID"
+grep -q "\"$EXPECTED_ID\"" Sources/Gantry/Browsers.swift ||
+  fail "Sources/Gantry/Browsers.swift does not mention $EXPECTED_ID"
 
 schemes=$(read_plist :CFBundleURLTypes)
 for scheme in http https; do

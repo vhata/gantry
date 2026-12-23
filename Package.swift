@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Switchyard",
+    name: "Gantry",
     platforms: [.macOS(.v13)],
     targets: [
-        .target(name: "SwitchyardCore"),
-        .executableTarget(name: "Switchyard", dependencies: ["SwitchyardCore"]),
-        .testTarget(name: "SwitchyardCoreTests", dependencies: ["SwitchyardCore"]),
+        .target(name: "GantryCore"),
+        .executableTarget(name: "Gantry", dependencies: ["GantryCore"]),
+        .testTarget(name: "GantryCoreTests", dependencies: ["GantryCore"]),
     ]
 )

@@ -41,39 +41,14 @@ what it could not carry over.
 Blocked by: the owner deciding whether attracting Velja users is a goal, and a
 sample of the other matcher kinds.
 
-### SY-8 The name is already used by the same kind of app
-
-"Switchyard" is also an established app with the same purpose on the same
-platform: a rules-based link router that replaces the default browser, for
-Linux and macOS (`alyraffauf/switchyard` on GitHub, Rust, GPL-3.0). It ships
-a native macOS app as a downloadable disk image, has browser extensions in
-the Firefox and Chrome stores, and released v0.19.0 on 2026-12-21. Other
-projects called Switchyard (an NVIDIA LLM router, JBoss SwitchYard, a Python
-networking framework) are unrelated to browsers.
-Start: choose a new name, or decide that this stays a personal tool that
-shares the name.
-Done: either the app, bundle identifier and repository are renamed, or the
-README says plainly that this is a different project from the other
-Switchyard.
-Blocked by: the owner's decision. Renaming gets more expensive once other
-people have installed the app, because the bundle identifier changes.
-
 ## Ready
-
-### SY-4 Installed copy uses the old bundle identifier
-
-`/Applications/Switchyard.app` was built before the identifier changed to
-`net.vhata.switchyard`.
-Start: `scripts/build-app.sh install`, then Make Default in Settings.
-Done: the installed app reports the new identifier and is the default browser.
-Needs the owner's go-ahead, since it restarts their running copy.
 
 ### SY-5 Desktop-app handoffs
 
 Links for Discord, Spotify, Apple Music and the App Store open in a browser
 instead of their apps. Sending the https link to the app is unverified; the
 apps probably need their own URL schemes.
-Start: `Launcher.open` in `Sources/Switchyard/Browsers.swift`, plus a rewrite
+Start: `Launcher.open` in `Sources/Gantry/Browsers.swift`, plus a rewrite
 step in the core.
 Done: each of the four link types opens in its app when the app is installed,
 with tests for the rewrites.

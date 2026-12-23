@@ -1,5 +1,5 @@
 import AppKit
-import SwitchyardCore
+import GantryCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let state = AppState()
@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(
             systemSymbolName: "arrow.triangle.branch",
-            accessibilityDescription: "Switchyard")
+            accessibilityDescription: "Gantry")
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         route(url, source: source)
     }
 
-    /// Local .html files opened with Switchyard.
+    /// Local .html files opened with Gantry.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls { route(url, source: nil) }
     }
@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
         menu.addItem(
-            NSMenuItem(title: "Quit Switchyard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+            NSMenuItem(title: "Quit Gantry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func chooseDefault(_ sender: NSMenuItem) {
@@ -133,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
         appMenu.addItem(
-            withTitle: "Quit Switchyard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: "Quit Gantry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 

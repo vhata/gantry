@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import SwitchyardCore
+@testable import GantryCore
 
 private func p(_ kind: MatchKind, _ value: String) -> URLPattern { URLPattern(kind: kind, value: value) }
 

@@ -1,6 +1,6 @@
-# Developing Switchyard
+# Developing Gantry
 
-Switchyard is a macOS menu-bar app that registers as the default browser and
+Gantry is a macOS menu-bar app that registers as the default browser and
 forwards each link to another browser, by rule or by asking. The copy in
 `/Applications` is usually the owner's live default browser, so a broken build
 there breaks every link they click. Build and try changes from `build/` first.
@@ -11,15 +11,15 @@ and include its ID in the commit message.
 
 ## Keep routing logic out of the app target
 
-- `Sources/SwitchyardCore` holds everything that decides where a link goes:
+- `Sources/GantryCore` holds everything that decides where a link goes:
   the models, the matcher, the router and the URL cleaner. It imports only
-  Foundation and is covered by `Tests/SwitchyardCoreTests`. New matching or
+  Foundation and is covered by `Tests/GantryCoreTests`. New matching or
   routing behaviour goes here, with tests.
-- `Sources/Switchyard` is the AppKit and SwiftUI shell: receiving links,
+- `Sources/Gantry` is the AppKit and SwiftUI shell: receiving links,
   finding browsers, launching them, the picker and Settings. It has no tests,
   so keep decisions out of it.
 - `Config` is the on-disk format in
-  `~/Library/Application Support/Switchyard/config.json`. Existing files must
+  `~/Library/Application Support/Gantry/config.json`. Existing files must
   keep loading: add fields with defaults in `Config.init(from:)` and never
   rename or repurpose one.
 - Regex patterns match the whole URL including its scheme. Velja matches
@@ -30,7 +30,7 @@ and include its ID in the commit message.
 
 - Launch browsers through `NSWorkspace`, never as a child `Process`. A browser
   started as our child has its camera, microphone and other permission prompts
-  attributed to Switchyard.
+  attributed to Gantry.
 - Links arrive through the `kAEGetURL` Apple Event handler registered in
   `applicationWillFinishLaunching`. That is what exposes the sending app;
   `application(_:open:)` only sees local files.
@@ -39,7 +39,11 @@ and include its ID in the commit message.
   document support. Browsers are told apart by declaring the `file` URL scheme
   (`AppClassifier`). A browser that fails that test can be added by hand in
   the Browsers tab.
-- The bundle identifier is `net.vhata.switchyard`. Changing it makes every
+- The app was called Switchyard until December 2026. Its settings lived in
+  `~/Library/Application Support/Switchyard/`; `AppState` copies them to the
+  new location on first launch. Keep that migration until old installs are
+  gone.
+- The bundle identifier is `net.vhata.gantry`. Changing it makes every
   installed copy lose its default-browser registration and login item.
 - The app is ad-hoc signed by `scripts/build-app.sh`. There is no notarized
   build.
@@ -50,12 +54,12 @@ and include its ID in the commit message.
   effect without a restart. An edit that does not parse is ignored and logged,
   and the next settings change in the app overwrites it.
 - Run a build against scratch settings with
-  `SWITCHYARD_CONFIG_DIR=/some/empty/dir build/Switchyard.app/Contents/MacOS/Switchyard`.
+  `GANTRY_CONFIG_DIR=/some/empty/dir build/Gantry.app/Contents/MacOS/Gantry`.
   It still opens the Settings window and a menu-bar icon on the owner's screen.
 - Do not quit or replace the owner's running instance unless asked.
   `scripts/build-app.sh install` does both.
 - Sending a test link through the app opens a real tab in a real browser.
-  Use `SWITCHYARD_CONFIG_DIR` for test runs so the owner's settings are not
+  Use `GANTRY_CONFIG_DIR` for test runs so the owner's settings are not
   touched.
 - Screen capture needs a permission that agent shells usually lack. If you
   could not see the window, say the UI is unverified rather than guessing.

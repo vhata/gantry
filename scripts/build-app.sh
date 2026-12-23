@@ -1,15 +1,15 @@
 #!/bin/bash
-# Builds build/Switchyard.app.  `scripts/build-app.sh install` also copies it to
+# Builds build/Gantry.app.  `scripts/build-app.sh install` also copies it to
 # /Applications (replacing any previous copy) and launches it.
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-APP=build/Switchyard.app
+APP=build/Gantry.app
 swift build -c release
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Switchyard "$APP/Contents/MacOS/Switchyard"
+cp .build/release/Gantry "$APP/Contents/MacOS/Gantry"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 # The icon is drawn by a script; regenerate only when the script changes.
@@ -23,8 +23,8 @@ codesign --force --sign - "$APP"
 echo "Built $APP"
 
 if [ "${1:-}" = "install" ]; then
-  DEST=/Applications/Switchyard.app
-  pkill -x Switchyard 2>/dev/null || true
+  DEST=/Applications/Gantry.app
+  pkill -x Gantry 2>/dev/null || true
   rm -rf "$DEST"
   cp -R "$APP" "$DEST"
   open "$DEST"

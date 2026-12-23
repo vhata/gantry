@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import SwitchyardCore
+@testable import GantryCore
 
 private func u(_ s: String) -> URL { URL(string: s)! }
 
