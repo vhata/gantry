@@ -41,6 +41,23 @@ what it could not carry over.
 Blocked by: the owner deciding whether attracting Velja users is a goal, and a
 sample of the other matcher kinds.
 
+### SY-8 The name is already used by the same kind of app
+
+"Switchyard" is also an established app with the same purpose on the same
+platform: a rules-based link router that replaces the default browser, for
+Linux and macOS (`alyraffauf/switchyard` on GitHub, Rust, GPL-3.0). It ships
+a native macOS app as a downloadable disk image, has browser extensions in
+the Firefox and Chrome stores, and released v0.19.0 on 2026-12-21. Other
+projects called Switchyard (an NVIDIA LLM router, JBoss SwitchYard, a Python
+networking framework) are unrelated to browsers.
+Start: choose a new name, or decide that this stays a personal tool that
+shares the name.
+Done: either the app, bundle identifier and repository are renamed, or the
+README says plainly that this is a different project from the other
+Switchyard.
+Blocked by: the owner's decision. Renaming gets more expensive once other
+people have installed the app, because the bundle identifier changes.
+
 ## Ready
 
 ### SY-1 Non-browsers appear in the browser list
@@ -91,9 +108,3 @@ Picker entries are alphabetical.
 Start: `AppState.pickerOptions` and the Browsers tab in `SettingsView.swift`.
 Done: entries can be reordered in Settings, the order is saved, and number keys
 follow it.
-
-### SY-8 Check the name
-
-Nobody has checked whether "Switchyard" is already used by another Mac app.
-Start: search the Mac App Store, Homebrew casks and GitHub.
-Done: either no conflict is recorded here, or the app is renamed.
