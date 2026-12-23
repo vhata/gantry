@@ -65,8 +65,9 @@ the first failing step and names it:
 5. the bundle's contents: identifier, URL schemes, document types, executable,
    icon and signature
 
-CI, once it exists, calls this same script, so a red CI run should never be
-news.
+CI runs this same script on every pull request and every push to `main`
+([workflow](.github/workflows/ci.yml)), so a red CI run should never be news.
+Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
 
 - To run only the tests, use `scripts/test.sh` rather than `swift test`. With
   only the Command Line Tools installed, Swift Testing is not on the default

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancel superseded runs on pull-request branches, never on main: every push
+# to main should get a verdict.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install shellcheck
+        run: command -v shellcheck || brew install shellcheck
+      - name: Toolchain
+        run: swift --version
+      - name: Check
+        run: ./scripts/check.sh

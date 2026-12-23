@@ -92,16 +92,6 @@ Start: `AppState.pickerOptions` and the Browsers tab in `SettingsView.swift`.
 Done: entries can be reordered in Settings, the order is saved, and number keys
 follow it.
 
-### SY-7 Continuous integration
-
-Nothing builds or tests pushes.
-Start: a GitHub Actions workflow on a macOS runner that calls
-`scripts/check.sh`, triggered by pull requests and by pushes to `main`. Give
-the job a timeout, and cancel superseded runs on pull-request branches only,
-never on `main`.
-Done: every pull request and every push to `main` shows a passing or failing
-check.
-
 ### SY-8 Check the name
 
 Nobody has checked whether "Switchyard" is already used by another Mac app.
