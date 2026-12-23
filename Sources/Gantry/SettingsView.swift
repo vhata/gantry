@@ -1,7 +1,7 @@
 import AppKit
+import GantryCore
 import ServiceManagement
 import SwiftUI
-import SwitchyardCore
 
 final class SettingsWindowController {
     private let state: AppState
@@ -17,7 +17,7 @@ final class SettingsWindowController {
             let w = NSWindow(
                 contentViewController:
                     NSHostingController(rootView: SettingsView().environmentObject(state)))
-            w.title = "Switchyard"
+            w.title = "Gantry"
             w.styleMask = [.titled, .closable, .miniaturizable]
             w.isReleasedWhenClosed = false
             w.center()
@@ -53,8 +53,8 @@ private struct GeneralTab: View {
             Section {
                 LabeledContent(
                     state.isDefaultBrowser
-                        ? "Switchyard is your default browser."
-                        : "Switchyard is not your default browser, so it won't see any links."
+                        ? "Gantry is your default browser."
+                        : "Gantry is not your default browser, so it won't see any links."
                 ) {
                     if !state.isDefaultBrowser {
                         Button("Make Default…") { state.makeDefaultBrowser() }

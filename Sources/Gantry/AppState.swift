@@ -1,5 +1,5 @@
 import AppKit
-import SwitchyardCore
+import GantryCore
 
 final class AppState: ObservableObject {
     @Published var config: Config {
@@ -14,16 +14,37 @@ final class AppState: ObservableObject {
     private var isReloading = false
     private var watcher: DirectoryWatcher?
 
-    /// `SWITCHYARD_CONFIG_DIR` points a test run at a scratch directory instead of the real settings.
+    /// `GANTRY_CONFIG_DIR` points a test run at a scratch directory instead of the real settings.
     static let configURL: URL = {
         let directory =
-            ProcessInfo.processInfo.environment["SWITCHYARD_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+            ProcessInfo.processInfo.environment["GANTRY_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Switchyard")
+            .appendingPathComponent("Gantry")
         return directory.appendingPathComponent("config.json")
     }()
 
+    /// Where settings lived when the app was called Switchyard.
+    private static let legacyConfigURL = FileManager.default
+        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Switchyard/config.json")
+
+    /// Copies settings from the old location the first time the renamed app runs.
+    private static func migrateLegacyConfig() {
+        let fm = FileManager.default
+        guard ProcessInfo.processInfo.environment["GANTRY_CONFIG_DIR"] == nil,
+            !fm.fileExists(atPath: configURL.path), fm.fileExists(atPath: legacyConfigURL.path)
+        else { return }
+        do {
+            try fm.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: legacyConfigURL, to: configURL)
+            NSLog("Gantry: copied settings from \(legacyConfigURL.path)")
+        } catch {
+            NSLog("Gantry: could not copy old settings: \(error.localizedDescription)")
+        }
+    }
+
     init() {
+        Self.migrateLegacyConfig()
         let url = Self.configURL
         if let data = try? Data(contentsOf: url) {
             isFirstRun = false
@@ -35,15 +56,17 @@ final class AppState: ObservableObject {
                 let backup = url.deletingLastPathComponent().appendingPathComponent("config.unreadable.json")
                 try? FileManager.default.removeItem(at: backup)
                 try? FileManager.default.moveItem(at: url, to: backup)
-                NSLog("Switchyard: config.json could not be read; moved to \(backup.path)")
+                NSLog("Gantry: config.json could not be read; moved to \(backup.path)")
                 config = Config()
             }
         } else {
             isFirstRun = true
             var fresh = Config()
-            // Start out sending everything to whatever the default browser was before us.
+            // Start out sending everything to whatever the default browser was before us, unless
+            // that was another link router (such as this app under its old name).
             if let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
-                let id = Bundle(url: current)?.bundleIdentifier, id != BrowserCatalog.ownBundleID
+                let id = Bundle(url: current)?.bundleIdentifier, id != BrowserCatalog.ownBundleID,
+                AppClassifier.looksLikeBrowser(declaredSchemes: BrowserCatalog.declaredSchemes(at: current))
             {
                 fresh.defaultAction = .open(Target(bundleID: id))
             }
@@ -62,14 +85,14 @@ final class AppState: ObservableObject {
         guard let data = try? Data(contentsOf: Self.configURL), data != lastSeenData else { return }
         lastSeenData = data
         guard let loaded = try? JSONDecoder().decode(Config.self, from: data) else {
-            NSLog("Switchyard: config.json was changed but can't be read; keeping the settings in memory")
+            NSLog("Gantry: config.json was changed but can't be read; keeping the settings in memory")
             return
         }
         guard loaded != config else { return }
         isReloading = true
         config = loaded
         isReloading = false
-        NSLog("Switchyard: reloaded config.json after an outside change")
+        NSLog("Gantry: reloaded config.json after an outside change")
         refresh()
     }
 
@@ -84,7 +107,7 @@ final class AppState: ObservableObject {
             try data.write(to: Self.configURL, options: .atomic)
             lastSeenData = data
         } catch {
-            NSLog("Switchyard: could not save config: \(error.localizedDescription)")
+            NSLog("Gantry: could not save config: \(error.localizedDescription)")
         }
     }
 
@@ -102,7 +125,7 @@ final class AppState: ObservableObject {
     func makeDefaultBrowser() {
         NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "http") {
             [weak self] error in
-            if let error { NSLog("Switchyard: set default failed: \(error.localizedDescription)") }
+            if let error { NSLog("Gantry: set default failed: \(error.localizedDescription)") }
             DispatchQueue.main.async { self?.refresh() }
         }
     }

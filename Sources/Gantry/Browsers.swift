@@ -1,5 +1,5 @@
 import AppKit
-import SwitchyardCore
+import GantryCore
 
 /// One choice in the picker / target menus: an app, or a profile within a Chromium browser.
 struct BrowserOption: Identifiable, Hashable {
@@ -12,7 +12,7 @@ struct BrowserOption: Identifiable, Hashable {
 }
 
 enum BrowserCatalog {
-    static let ownBundleID = Bundle.main.bundleIdentifier ?? "net.vhata.switchyard"
+    static let ownBundleID = Bundle.main.bundleIdentifier ?? "net.vhata.gantry"
 
     /// Where Chromium-family browsers keep their profiles, relative to ~/Library/Application Support.
     private static let chromiumDataDirs: [String: String] = [
@@ -118,11 +118,11 @@ enum Launcher {
             config.arguments = ["--profile-directory=\(profile)", url.absoluteString]
             config.createsNewApplicationInstance = true
             NSWorkspace.shared.openApplication(at: appURL, configuration: config) { _, error in
-                if let error { NSLog("Switchyard: launch failed: \(error.localizedDescription)") }
+                if let error { NSLog("Gantry: launch failed: \(error.localizedDescription)") }
             }
         } else {
             NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: config) { _, error in
-                if let error { NSLog("Switchyard: open failed: \(error.localizedDescription)") }
+                if let error { NSLog("Gantry: open failed: \(error.localizedDescription)") }
             }
         }
         return true

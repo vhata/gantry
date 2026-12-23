@@ -1,4 +1,4 @@
-# Switchyard
+# Gantry
 
 A small menu-bar app that registers as your default browser and forwards each link to the
 browser you actually want, based on rules — or asks you with a picker at the mouse pointer.
@@ -7,7 +7,7 @@ browser you actually want, based on rules — or asks you with a picker at the m
 
     ./scripts/build-app.sh install
 
-This builds `build/Switchyard.app`, copies it to `/Applications`, and launches it. On first
+This builds `build/Gantry.app`, copies it to `/Applications`, and launches it. On first
 launch Settings opens: click **Make Default…** and confirm the macOS prompt. Needs macOS 13+
 and the Swift toolchain (Command Line Tools are enough; Xcode isn't required).
 
@@ -41,12 +41,18 @@ useful above a broader one: send `maps.google.com` to the default while the rest
 
 In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the link; Esc cancels.
 
+## Upgrading from Switchyard
+
+Gantry was called Switchyard until December 2026. Your rules and settings are
+copied over the first time Gantry runs. macOS treats it as a new app, so click
+**Make Default…** again, then quit and delete the old `Switchyard.app`.
+
 ## Other bits
 
 - Tracking parameters (`utm_*`, `fbclid`, `gclid`, …) are stripped before opening (toggle in General).
 - The menu-bar menu switches the default action quickly.
-- Settings live in `~/Library/Application Support/Switchyard/config.json`.
-- Opening Switchyard again while it's running shows Settings.
+- Settings live in `~/Library/Application Support/Gantry/config.json`.
+- Opening Gantry again while it's running shows Settings.
 
 ## Development
 
@@ -56,5 +62,5 @@ In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the li
     ./scripts/format.sh      # reformat the Swift sources
     ./scripts/check.sh       # every check; run before committing
 
-`Sources/SwitchyardCore` holds the pure logic (models, matcher, router, cleaner);
-`Sources/Switchyard` is the AppKit/SwiftUI app.
+`Sources/GantryCore` holds the pure logic (models, matcher, router, cleaner);
+`Sources/Gantry` is the AppKit/SwiftUI app.

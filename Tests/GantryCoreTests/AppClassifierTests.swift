@@ -1,6 +1,6 @@
 import Testing
 
-@testable import SwitchyardCore
+@testable import GantryCore
 
 // Scheme lists as declared by the apps named, December 2026.
 @Test func browsersDeclareTheFileScheme() {
@@ -14,7 +14,7 @@ import Testing
     #expect(!AppClassifier.looksLikeBrowser(declaredSchemes: ["ftp", "gopher", "http", "https", "iterm2", "mailto"]))
     // Hammerspoon
     #expect(!AppClassifier.looksLikeBrowser(declaredSchemes: ["hammerspoon", "http", "https", "mailto"]))
-    // A link router such as Switchyard itself
+    // A link router such as Gantry itself
     #expect(!AppClassifier.looksLikeBrowser(declaredSchemes: ["http", "https"]))
     #expect(!AppClassifier.looksLikeBrowser(declaredSchemes: ["file"]))
     #expect(!AppClassifier.looksLikeBrowser(declaredSchemes: []))
