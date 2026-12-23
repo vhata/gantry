@@ -36,20 +36,33 @@ enum BrowserCatalog {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
     }
 
-    /// Apps registered for both http and https, excluding ourselves.
-    static func installedBrowsers() -> [(bundleID: String, url: URL)] {
+    /// URL schemes an app declares in its Info.plist.
+    static func declaredSchemes(at url: URL) -> Set<String> {
+        let types = (Bundle(url: url)?.infoDictionary?["CFBundleURLTypes"] as? [[String: Any]]) ?? []
+        return Set(types.flatMap { ($0["CFBundleURLSchemes"] as? [String]) ?? [] })
+    }
+
+    /// Apps registered for http and https that look like real browsers, plus any app in `extra`
+    /// (bundle IDs the user added by hand). Never includes ourselves.
+    static func installedBrowsers(alsoInclude extra: Set<String> = []) -> [(bundleID: String, url: URL)] {
         let ws = NSWorkspace.shared
         let httpIDs = Set(
             ws.urlsForApplications(toOpen: URL(string: "http://example.com")!)
                 .compactMap { Bundle(url: $0)?.bundleIdentifier })
-        var seen = Set<String>()
+        var seen: Set<String> = [ownBundleID]
         var result: [(String, URL)] = []
         for url in ws.urlsForApplications(toOpen: URL(string: "https://example.com")!) {
-            guard let id = Bundle(url: url)?.bundleIdentifier, id != ownBundleID,
-                httpIDs.contains(id), seen.insert(id).inserted
+            guard let id = Bundle(url: url)?.bundleIdentifier, httpIDs.contains(id), !seen.contains(id),
+                extra.contains(id) || AppClassifier.looksLikeBrowser(declaredSchemes: declaredSchemes(at: url))
             else { continue }
+            seen.insert(id)
             // Prefer the copy LaunchServices would actually launch for this bundle ID.
             result.append((id, appURL(bundleID: id) ?? url))
+        }
+        for id in extra where !seen.contains(id) {
+            guard let url = appURL(bundleID: id) else { continue }
+            seen.insert(id)
+            result.append((id, url))
         }
         return result.sorted {
             appName(at: $0.1).localizedCaseInsensitiveCompare(appName(at: $1.1)) == .orderedAscending
@@ -71,9 +84,9 @@ enum BrowserCatalog {
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    static func options() -> [BrowserOption] {
+    static func options(alsoInclude extra: Set<String> = []) -> [BrowserOption] {
         var result: [BrowserOption] = []
-        for (id, url) in installedBrowsers() {
+        for (id, url) in installedBrowsers(alsoInclude: extra) {
             let name = appName(at: url)
             result.append(BrowserOption(target: Target(bundleID: id), name: name, appURL: url))
             let profiles = chromiumProfiles(bundleID: id)

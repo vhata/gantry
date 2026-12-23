@@ -34,6 +34,11 @@ and include its ID in the commit message.
 - Links arrive through the `kAEGetURL` Apple Event handler registered in
   `applicationWillFinishLaunching`. That is what exposes the sending app;
   `application(_:open:)` only sees local files.
+- Registering for http and https does not make an app a browser. Terminals,
+  automation tools and other link routers register too, and also declare HTML
+  document support. Browsers are told apart by declaring the `file` URL scheme
+  (`AppClassifier`). A browser that fails that test can be added by hand in
+  the Browsers tab.
 - The bundle identifier is `net.vhata.switchyard`. Changing it makes every
   installed copy lose its default-browser registration and login item.
 - The app is ad-hoc signed by `scripts/build-app.sh`. There is no notarized

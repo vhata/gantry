@@ -60,14 +60,6 @@ people have installed the app, because the bundle identifier changes.
 
 ## Ready
 
-### SY-1 Non-browsers appear in the browser list
-
-Any app that registers for http and https is listed, which includes terminals
-and automation tools.
-Start: `BrowserCatalog.installedBrowsers` in `Sources/Switchyard/Browsers.swift`.
-Done: only real browsers are listed by default, and a rule can still target any
-app through "Other App…".
-
 ### SY-2 Config edits are ignored while the app runs
 
 The app loads `config.json` once and overwrites outside edits on the next

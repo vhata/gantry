@@ -57,7 +57,11 @@ final class AppState: ObservableObject {
 
     /// Re-scan installed browsers/profiles and the system default-browser setting.
     func refresh() {
-        options = BrowserCatalog.options()
+        // Apps the user switched on by hand are listed even if they don't look like browsers.
+        let added = Set(
+            config.pickerOverrides.filter(\.value).keys
+                .map { String($0.split(separator: "#", maxSplits: 1)[0]) })
+        options = BrowserCatalog.options(alsoInclude: added)
         let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
         isDefaultBrowser = current.flatMap { Bundle(url: $0)?.bundleIdentifier } == BrowserCatalog.ownBundleID
     }
@@ -68,6 +72,12 @@ final class AppState: ObservableObject {
             if let error { NSLog("Switchyard: set default failed: \(error.localizedDescription)") }
             DispatchQueue.main.async { self?.refresh() }
         }
+    }
+
+    /// Lists an app that wasn't detected as a browser, and shows it in the picker.
+    func addToPicker(bundleID: String) {
+        config.pickerOverrides[bundleID] = true
+        refresh()
     }
 
     func isShownInPicker(_ target: Target) -> Bool {
