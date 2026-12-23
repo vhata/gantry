@@ -43,18 +43,6 @@ sample of the other matcher kinds.
 
 ## Ready
 
-### SY-4 Replace the installed Switchyard with Gantry
-
-The app was renamed from Switchyard. The owner's `/Applications/Switchyard.app`
-is an old build under an old bundle identifier and is still their default
-browser.
-Start: `scripts/build-app.sh install`, then Make Default in Settings, then quit
-and delete `/Applications/Switchyard.app`. Settings are copied from the old
-location on Gantry's first launch.
-Done: `/Applications/Gantry.app` is the default browser, the rules are present,
-and no Switchyard copy is installed or running.
-Needs the owner's go-ahead, since it changes their default browser.
-
 ### SY-5 Desktop-app handoffs
 
 Links for Discord, Spotify, Apple Music and the App Store open in a browser
