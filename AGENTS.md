@@ -59,6 +59,9 @@ the first failing step and names it:
 
 1. a build with compiler warnings treated as errors
 2. the unit tests
+3. the release app bundle
+4. the bundle's contents: identifier, URL schemes, document types, executable,
+   icon and signature
 
 CI, once it exists, calls this same script, so a red CI run should never be
 news.

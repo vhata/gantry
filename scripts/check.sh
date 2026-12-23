@@ -16,4 +16,5 @@ step() {
 step "compiler warnings" swift build -Xswiftc -warnings-as-errors
 step "tests" ./scripts/test.sh
 step "app bundle" ./scripts/build-app.sh
+step "bundle contents" ./scripts/check-bundle.sh
 echo "check.sh: all checks passed"
