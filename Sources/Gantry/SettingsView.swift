@@ -374,27 +374,47 @@ private struct BrowsersTab: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
+        // The number key that picks each switched-on entry, as the picker will show it.
+        let shown = state.pickerOptions.map(\.id)
         VStack(spacing: 0) {
-            List(state.options) { option in
-                HStack {
-                    Image(nsImage: option.icon).resizable().frame(width: 24, height: 24)
-                    Text(option.name)
-                    Spacer()
-                    Toggle(
-                        "",
-                        isOn: Binding(
-                            get: { state.isShownInPicker(option.target) },
-                            set: { state.config.pickerOverrides[option.target.key] = $0 })
-                    )
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            List {
+                // Profiles are listed flat rather than indented under their app: each entry can
+                // be dragged anywhere, and its name already says which app it belongs to.
+                ForEach(state.options) { option in
+                    HStack {
+                        Image(nsImage: option.icon).resizable().frame(width: 24, height: 24)
+                        Text(option.name)
+                        Spacer()
+                        if let index = shown.firstIndex(of: option.id), index < 9 {
+                            Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                .help("Press \(index + 1) in the picker to choose this entry")
+                        }
+                        Toggle(
+                            "",
+                            isOn: Binding(
+                                get: { state.isShownInPicker(option.target) },
+                                set: { state.config.pickerOverrides[option.target.key] = $0 })
+                        )
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    }
                 }
-                .padding(.leading, option.target.profile == nil ? 0 : 20)
+                .onMove { offsets, destination in
+                    var keys = state.options.map(\.id)
+                    keys.move(fromOffsets: offsets, toOffset: destination)
+                    state.setOrder(keys)
+                }
             }
             Divider()
             HStack {
-                Text("Switched-on entries appear in the picker and the menu-bar menu. Rules can use any app.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(
+                    "Switched-on entries appear in the picker and the menu-bar menu, in this order. "
+                        + "Drag to reorder. Rules can use any app."
+                )
+                .font(.caption).foregroundStyle(.secondary)
                 Spacer()
+                Button("Reset Order") { state.resetOrder() }
+                    .disabled(state.config.pickerOrder.isEmpty)
+                    .help("List apps by name, each followed by its profiles")
                 Button("Add App…") {
                     if let id = AppChooser.chooseApp() { state.addToPicker(bundleID: id) }
                 }

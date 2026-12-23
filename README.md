@@ -59,6 +59,10 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
 
 - Tracking parameters (`utm_*`, `fbclid`, `gclid`, …) are stripped before opening (toggle in General).
 - The menu-bar menu switches the default action quickly.
+- The Browsers tab chooses which browsers and profiles the picker offers and in what order:
+  drag to reorder, and the picker's number keys follow. A browser or profile that turns up
+  later is added at the end. **Reset Order** goes back to apps by name, each followed by its
+  profiles.
 - Settings live in `~/Library/Application Support/Gantry/config.json`.
 - Opening Gantry again while it's running shows Settings.
 
