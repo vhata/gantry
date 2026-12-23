@@ -14,3 +14,10 @@ private func p(_ kind: MatchKind, _ value: String) -> URLPattern { URLPattern(ki
     #expect(try JSONDecoder().decode(Config.self, from: data) == config)
     #expect(try JSONDecoder().decode(Config.self, from: Data("{}".utf8)) == Config())
 }
+
+@Test func fallbackActionRoundTripsAndUnknownTypesBecomePrompt() throws {
+    let data = try JSONEncoder().encode(Action.fallback)
+    #expect(String(decoding: data, as: UTF8.self) == #"{"type":"default"}"#)
+    #expect(try JSONDecoder().decode(Action.self, from: data) == .fallback)
+    #expect(try JSONDecoder().decode(Action.self, from: Data(#"{"type":"something-new"}"#.utf8)) == .prompt)
+}

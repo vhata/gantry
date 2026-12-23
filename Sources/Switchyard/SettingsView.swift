@@ -117,6 +117,8 @@ private struct ActionPicker: View {
     @EnvironmentObject var state: AppState
     let title: String
     @Binding var action: Action
+    /// Offer "same as links without a rule". Only meaningful for rules.
+    var allowsFallback = false
 
     private var choices: [Action] {
         var list = state.options.map { Action.open($0.target) }
@@ -129,6 +131,9 @@ private struct ActionPicker: View {
             HStack {
                 Picker("", selection: $action) {
                     Text("Ask me each time").tag(Action.prompt)
+                    if allowsFallback {
+                        Text(state.name(for: .fallback)).tag(Action.fallback)
+                    }
                     Divider()
                     ForEach(choices, id: \.self) { Text(state.name(for: $0)).tag($0) }
                 }
@@ -267,7 +272,7 @@ private struct RuleEditor: View {
             Form {
                 Section {
                     TextField("Name", text: $rule.name, prompt: Text("Optional"))
-                    ActionPicker(title: "Open in", action: $rule.action)
+                    ActionPicker(title: "Open in", action: $rule.action, allowsFallback: true)
                 }
 
                 Section("When the URL matches any of") {

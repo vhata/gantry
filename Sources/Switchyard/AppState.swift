@@ -131,6 +131,8 @@ final class AppState: ObservableObject {
     func name(for action: Action) -> String {
         switch action {
         case .prompt: return "Ask me each time"
+        case .fallback:
+            return "Default (\(name(for: config.defaultAction == .fallback ? .prompt : config.defaultAction)))"
         case .open(let target): return name(for: target)
         }
     }
