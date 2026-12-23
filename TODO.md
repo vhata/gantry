@@ -60,14 +60,6 @@ people have installed the app, because the bundle identifier changes.
 
 ## Ready
 
-### SY-2 Config edits are ignored while the app runs
-
-The app loads `config.json` once and overwrites outside edits on the next
-settings change.
-Start: `AppState` in `Sources/Switchyard/AppState.swift`.
-Done: an edit to the file made while the app runs takes effect without a
-restart and is never overwritten by stale in-memory state.
-
 ### SY-3 Rules cannot target "the default browser"
 
 A rule must name a specific app, so rules meant to follow the fallback have to

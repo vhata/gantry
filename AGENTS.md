@@ -46,14 +46,17 @@ and include its ID in the commit message.
 
 ## Working on a machine where it is installed
 
-- The running app keeps its config in memory and rewrites the file on the next
-  settings change. After editing `config.json` by hand, the owner has to quit
-  and reopen Switchyard before touching Settings, or the edit is lost.
+- The app reloads `config.json` when it changes on disk, so an edit takes
+  effect without a restart. An edit that does not parse is ignored and logged,
+  and the next settings change in the app overwrites it.
+- Run a build against scratch settings with
+  `SWITCHYARD_CONFIG_DIR=/some/empty/dir build/Switchyard.app/Contents/MacOS/Switchyard`.
+  It still opens the Settings window and a menu-bar icon on the owner's screen.
 - Do not quit or replace the owner's running instance unless asked.
   `scripts/build-app.sh install` does both.
 - Sending a test link through the app opens a real tab in a real browser.
-  Launching a fresh build with no config writes a first-run `config.json`;
-  remove it afterwards if it was only a test.
+  Use `SWITCHYARD_CONFIG_DIR` for test runs so the owner's settings are not
+  touched.
 - Screen capture needs a permission that agent shells usually lack. If you
   could not see the window, say the UI is unverified rather than guessing.
 
