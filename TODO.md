@@ -18,16 +18,6 @@ Nothing blocked.
 
 ## Ready
 
-### SY-5 Desktop-app handoffs
-
-Links for Discord, Spotify, Apple Music and the App Store open in a browser
-instead of their apps. Sending the https link to the app is unverified; the
-apps probably need their own URL schemes.
-Start: `Launcher.open` in `Sources/Gantry/Browsers.swift`, plus a rewrite
-step in the core.
-Done: each of the four link types opens in its app when the app is installed,
-with tests for the rewrites.
-
 ### SY-10 Downloadable release
 
 The app can only be built from source. A notarized build needs a paid Apple

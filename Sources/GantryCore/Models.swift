@@ -143,6 +143,8 @@ public struct Config: Codable, Equatable, Sendable {
     /// Target.keys in the order the user arranged them. Empty = apps by name, each followed by
     /// its profiles. See `PickerOrder` for how this is combined with what is installed.
     public var pickerOrder: [String] = []
+    /// HandoffApp.rawValue -> hand matching links to that desktop app. Missing = off.
+    public var handoffs: [String: Bool] = [:]
 
     public init() {}
 
@@ -154,5 +156,6 @@ public struct Config: Codable, Equatable, Sendable {
         rules = try c.decodeIfPresent([Rule].self, forKey: .rules) ?? []
         pickerOverrides = try c.decodeIfPresent([String: Bool].self, forKey: .pickerOverrides) ?? [:]
         pickerOrder = try c.decodeIfPresent([String].self, forKey: .pickerOrder) ?? []
+        handoffs = try c.decodeIfPresent([String: Bool].self, forKey: .handoffs) ?? [:]
     }
 }
