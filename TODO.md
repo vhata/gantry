@@ -168,3 +168,15 @@ Found by code review, read from the scripts.
 - `scripts/check-bundle.sh` does not check `LSUIElement` or the document role.
 Start: the scripts named above.
 Done: each gap is closed or recorded here as accepted.
+
+### SY-21 WhatsApp links open in a browser
+
+`wa.me/<number>` and `api.whatsapp.com/send?phone=<number>` links open a web
+page that then asks to open WhatsApp. They map onto
+`whatsapp://send?phone=<number>`, with the optional `text` parameter carried
+over.
+Start: the desktop-app handoffs in `Sources/GantryCore/Handoff.swift`; add a
+fifth app beside the existing four, off by default like them.
+Done: with its switch on, a WhatsApp link opens the chat in the app, with tests
+for the rewrite and a live check. If this makes the General tab crowded, the
+handoff switches move to their own section.
