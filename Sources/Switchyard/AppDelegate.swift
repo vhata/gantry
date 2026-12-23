@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func route(_ original: URL, source: String?) {
         guard let scheme = original.scheme?.lowercased(), ["http", "https", "file"].contains(scheme) else { return }
+        state.reloadIfChangedOnDisk()
         let config = state.config
         let url = config.stripTracking ? URLCleaner.clean(original) : original
         let resolution = Router.resolve(
