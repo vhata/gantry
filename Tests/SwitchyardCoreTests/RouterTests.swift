@@ -70,3 +70,25 @@ private func p(_ kind: MatchKind, _ value: String) -> URLPattern { URLPattern(ki
             == Resolution(action: config.defaultAction, rule: nil))
     #expect(Router.resolve(url: pr, sourceApp: nil, forcePrompt: true, config: config).action == .prompt)
 }
+
+@Test func fallbackRulesFollowTheDefaultAction() {
+    let safari = Action.open(Target(bundleID: "safari"))
+    let firefox = Action.open(Target(bundleID: "firefox"))
+    var config = Config()
+    config.defaultAction = safari
+    config.rules = [
+        Rule(name: "maps", patterns: [p(.domain, "maps.google.com")], action: .fallback),
+        Rule(name: "google", patterns: [p(.domain, "google.com")], action: firefox),
+    ]
+    let maps = u("https://maps.google.com/x")
+    #expect(Router.resolve(url: maps, sourceApp: nil, config: config).action == safari)
+    #expect(Router.resolve(url: maps, sourceApp: nil, config: config).rule?.name == "maps")
+
+    config.defaultAction = .prompt
+    #expect(Router.resolve(url: maps, sourceApp: nil, config: config).action == .prompt)
+
+    // A default that points at itself never escapes as `.fallback`.
+    config.defaultAction = .fallback
+    #expect(Router.resolve(url: maps, sourceApp: nil, config: config).action == .prompt)
+    #expect(Router.resolve(url: u("https://x.com"), sourceApp: nil, config: config).action == .prompt)
+}

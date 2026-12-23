@@ -60,14 +60,6 @@ people have installed the app, because the bundle identifier changes.
 
 ## Ready
 
-### SY-3 Rules cannot target "the default browser"
-
-A rule must name a specific app, so rules meant to follow the fallback have to
-be edited whenever the fallback changes.
-Start: `Action` in `Sources/SwitchyardCore/Models.swift`; the router resolves it.
-Done: a rule can choose "Default browser", it follows the fallback setting, and
-existing config files still load.
-
 ### SY-4 Installed copy uses the old bundle identifier
 
 `/Applications/Switchyard.app` was built before the identifier changed to

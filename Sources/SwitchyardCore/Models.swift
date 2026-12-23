@@ -18,6 +18,8 @@ public struct Target: Codable, Hashable, Sendable {
 public enum Action: Hashable, Sendable {
     case prompt
     case open(Target)
+    /// For rules: do whatever `Config.defaultAction` says, so the rule follows that setting.
+    case fallback
 }
 
 extension Action: Codable {
@@ -25,12 +27,15 @@ extension Action: Codable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        if try c.decode(String.self, forKey: .type) == "open" {
+        switch try c.decode(String.self, forKey: .type) {
+        case "open":
             self = .open(
                 Target(
                     bundleID: try c.decode(String.self, forKey: .bundleID),
                     profile: try c.decodeIfPresent(String.self, forKey: .profile)))
-        } else {
+        case "default":
+            self = .fallback
+        default:
             self = .prompt
         }
     }
@@ -40,6 +45,8 @@ extension Action: Codable {
         switch self {
         case .prompt:
             try c.encode("prompt", forKey: .type)
+        case .fallback:
+            try c.encode("default", forKey: .type)
         case .open(let target):
             try c.encode("open", forKey: .type)
             try c.encode(target.bundleID, forKey: .bundleID)
