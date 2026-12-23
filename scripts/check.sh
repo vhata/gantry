@@ -1,6 +1,6 @@
 #!/bin/bash
-# The gate to run before presenting a change: unit tests, then the release app
-# bundle. Stops at the first failure and names it. CI runs this same script.
+# The gate to run before presenting a change. Stops at the first failure and
+# names it. CI runs this same script.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,6 +13,7 @@ step() {
   fi
 }
 
+step "compiler warnings" swift build -Xswiftc -warnings-as-errors
 step "tests" ./scripts/test.sh
 step "app bundle" ./scripts/build-app.sh
 echo "check.sh: all checks passed"

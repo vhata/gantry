@@ -54,10 +54,14 @@ and include its ID in the commit message.
 
 ## Before committing
 
-Run `./scripts/check.sh` from the repository root. It must pass. It runs the
-unit tests and then builds the release app bundle, stopping at the first
-failure and naming it. CI, once it exists, calls this same script, so a red CI
-run should never be news.
+Run `./scripts/check.sh` from the repository root. It must pass. It stops at
+the first failing step and names it:
+
+1. a build with compiler warnings treated as errors
+2. the unit tests
+
+CI, once it exists, calls this same script, so a red CI run should never be
+news.
 
 - To run only the tests, use `scripts/test.sh` rather than `swift test`. With
   only the Command Line Tools installed, Swift Testing is not on the default
