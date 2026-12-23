@@ -73,19 +73,23 @@ public enum Matcher {
 }
 
 public struct Resolution: Equatable, Sendable {
+    /// What to do: always `.prompt` or `.open`, never `.fallback`.
     public var action: Action
     /// The rule that decided it, if any.
     public var rule: Rule?
 }
 
 public enum Router {
-    /// First enabled matching rule wins; otherwise the default action.
-    /// `forcePrompt` (modifier key held) overrides everything.
+    /// First enabled matching rule wins; otherwise the default action. A rule whose action is
+    /// `.fallback` hands the link to the default action. `forcePrompt` (modifier key held)
+    /// overrides everything.
     public static func resolve(url: URL, sourceApp: String?, forcePrompt: Bool = false, config: Config) -> Resolution {
         if forcePrompt { return Resolution(action: .prompt, rule: nil) }
+        // A default action of `.fallback` would point at itself; treat it as asking.
+        let fallback = config.defaultAction == .fallback ? .prompt : config.defaultAction
         if let rule = config.rules.first(where: { Matcher.matches($0, url: url, sourceApp: sourceApp) }) {
-            return Resolution(action: rule.action, rule: rule)
+            return Resolution(action: rule.action == .fallback ? fallback : rule.action, rule: rule)
         }
-        return Resolution(action: config.defaultAction, rule: nil)
+        return Resolution(action: fallback, rule: nil)
     }
 }

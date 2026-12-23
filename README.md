@@ -34,7 +34,10 @@ was clicked in one of them. A rule can have only patterns, only source apps, or 
 | Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, case-insensitive                     |
 
 Targets can be any installed browser, a specific profile of a Chromium-family browser
-(Chrome, Vivaldi, Brave, Edge, Chromium), any other app via **Other App…**, or "Ask me".
+(Chrome, Vivaldi, Brave, Edge, Chromium), any other app via **Other App…**, "Ask me", or
+"Default", which follows whatever you set for links without a rule. A "Default" rule is
+useful above a broader one: send `maps.google.com` to the default while the rest of
+`google.com` goes to a work profile.
 
 In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the link; Esc cancels.
 
