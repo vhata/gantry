@@ -167,6 +167,16 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
 - Keep each commit on the branch building. The executable target cannot link
   until all of its files exist, so changes that span several app files land
   together.
+- Stacked pull requests cost more than they look. Squash-merging the parent
+  makes the child conflict whenever both touch neighbouring lines, which every
+  change that removes a `TODO.md` entry does, so each child needs a rebase and
+  a fresh CI run. Before the parent's branch is deleted, retarget the child to
+  `main` (`gh pr edit <n> --base main`); otherwise GitHub closes the child and
+  it cannot be reopened. Prefer independent branches unless the changes truly
+  depend on each other.
+- A CI run that ends as failed with a cancelled job and no failed step never
+  got a macOS runner: the job annotation says "not acquired by Runner". Re-run
+  it; it says nothing about the code.
 - Merging, force-pushing and changing repository settings are the owner's.
   Commit messages carry no `Co-Authored-By` trailer.
 
