@@ -117,6 +117,12 @@ Every kind ignores case. The details, for when a rule does not do what you expec
   needs a link with a user name; what is before the `@` is matched against the user name and
   password, what is after it against the host and port, and no `*` crosses from one to the
   other.
+- **A `%` in the host**: `https://evil.net%2F.example.com/` is not a link to `example.com`, or
+  to anywhere, though its host reads `evil.net/.example.com` once decoded. A link whose host
+  has a percent-encoded character matches no **Domain** pattern, and a `*` in a **Wildcard**
+  pattern's host does not take in that `%` (the two exceptions above still apply). The
+  accented letters of a name written that way (`b%C3%BCcher.de`) and the zone of an IPv6
+  address (`[fe80::1%25en0]`) are left alone.
 - **URL starts with** and **Wildcard** patterns with a path are tried against the link as it
   arrived and against tidier spellings of it: without a user name, without the port, without
   the host's trailing dot, and with the `/` that a bare `https://example.com` leaves out. So

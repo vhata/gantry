@@ -52,6 +52,54 @@ struct URLText: Equatable {
         character.isASCII && character.isNumber
     }
 
+    /// Whether the host holds a percent-encoded character that no host name is written with
+    /// ("evil.net%2F.example.com"). Foundation's `URL.host` decodes it ("evil.net/.example.com"),
+    /// so such a host must not be read as a name or as a subdomain of one.
+    ///
+    /// Two uses of "%" are a host's own and do not count:
+    /// - the letters, marks and digits of an internationalised name written as percent-encoded
+    ///   UTF-8 ("b%C3%BCcher.de"), which is how RFC 3986 spells one. An escape for an ASCII
+    ///   character, for any other character, or one that is not UTF-8 does count;
+    /// - the zone of an IPv6 address ("[fe80::1%25en0]"): inside brackets, an address of hex
+    ///   digits, colons and dots, then "%" and a zone of letters, digits, "-" and "_". A zone
+    ///   has no dot, so it cannot spell a domain.
+    var hostHoldsEscape: Bool {
+        guard let percent = host.firstIndex(of: "%") else { return false }
+        if host.hasPrefix("["), host.hasSuffix("]") {
+            let address = host[host.index(after: host.startIndex)..<percent]
+            let zone = host[host.index(after: percent)...].dropLast()
+            let isAddress =
+                address.contains(":") && address.allSatisfy { $0.isASCII && ($0.isHexDigit || $0 == ":" || $0 == ".") }
+            let isZone =
+                !zone.isEmpty
+                && zone.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+            if isAddress && isZone { return false }
+        }
+        // Each run of escapes must be the UTF-8 of letters, marks and digits beyond ASCII.
+        let text = Array(host.utf8)
+        var run: [UInt8] = []
+        var index = 0
+        while index <= text.count {
+            if index < text.count, text[index] == UInt8(ascii: "%") {
+                guard index + 2 < text.count,
+                    let byte = UInt8(String(decoding: text[(index + 1)...(index + 2)], as: UTF8.self), radix: 16),
+                    byte >= 0x80
+                else { return true }
+                run.append(byte)
+                index += 3
+                continue
+            }
+            if !run.isEmpty {
+                guard let decoded = String(bytes: run, encoding: .utf8),
+                    decoded.unicodeScalars.allSatisfy(CharacterSet.alphanumerics.contains)
+                else { return true }
+                run = []
+            }
+            index += 1
+        }
+        return false
+    }
+
     /// The host as rules compare it: lowercased, without the trailing dot of a fully qualified
     /// name and without the brackets of an IPv6 address.
     static func canonicalHost(_ host: String) -> String {

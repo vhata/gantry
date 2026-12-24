@@ -109,6 +109,13 @@ and include its ID in the commit message.
   `IncomingLink.forLog` first, so its query string, fragment and login stay
   out. Do not quote values from `config.json`; name the setting or the rule
   instead. The README has the `log show` command that lists them.
+- `URL.host` is percent-decoded and has an IPv6 address's brackets removed:
+  for `https://evil.net%2F.example.com/` it is `evil.net/.example.com`, while
+  `absoluteString` keeps the `%2F`. Never decide which site a link is on from
+  `url.host` alone; ask `URLText(url.absoluteString).hostHoldsEscape` first, as
+  `Matcher.domainMatches`, `Matcher.wildcardMatches` and `HandoffRewriter` do.
+  It lets through percent-encoded UTF-8 letters (`b%C3%BCcher.de`) and an IPv6
+  zone (`[fe80::1%25en0]`). Seen on macOS 27 only; macOS 13 is unchecked.
 - LaunchServices looks a bundle identifier up without regard to case, so
   `NET.VHATA.GANTRY` in a hand-edited config launches us. Compare identifiers
   with `BundleID` and `Target.key`s with `TargetKey` (GantryCore), never `==`
