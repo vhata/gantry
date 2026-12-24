@@ -195,11 +195,22 @@ public enum Router {
     /// overrides everything.
     public static func resolve(url: URL, sourceApp: String?, forcePrompt: Bool = false, config: Config) -> Resolution {
         if forcePrompt { return Resolution(action: .prompt, rule: nil) }
+        return resolution(matched: firstMatchingRule(url: url, sourceApp: sourceApp, config: config), config: config)
+    }
+
+    /// The rule that decides `url`, or nil when none matches. This is the only walk through the
+    /// rules, and `Router.plan` makes it once for a link: a regex rule that runs out of time costs
+    /// its whole budget on every walk.
+    static func firstMatchingRule(url: URL, sourceApp: String?, config: Config) -> Rule? {
+        config.rules.first { Matcher.matches($0, url: url, sourceApp: sourceApp) }
+    }
+
+    /// What `resolve` answers when the picker is not forced and `matched` is the rule from
+    /// `firstMatchingRule`.
+    static func resolution(matched: Rule?, config: Config) -> Resolution {
         // A default action of `.fallback` would point at itself; treat it as asking.
         let fallback = config.defaultAction == .fallback ? .prompt : config.defaultAction
-        if let rule = config.rules.first(where: { Matcher.matches($0, url: url, sourceApp: sourceApp) }) {
-            return Resolution(action: rule.action == .fallback ? fallback : rule.action, rule: rule)
-        }
-        return Resolution(action: fallback, rule: nil)
+        guard let matched else { return Resolution(action: fallback, rule: nil) }
+        return Resolution(action: matched.action == .fallback ? fallback : matched.action, rule: matched)
     }
 }
