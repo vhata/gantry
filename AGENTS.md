@@ -269,7 +269,11 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
 - The app in the zip is universal: one executable with an arm64 and an x86_64
   slice, the same whichever Mac packaged it. `check-bundle.sh` fails a bundle
   that lacks either, so `package.sh` cannot produce a single-architecture
-  zip. Nobody has run the x86_64 slice on an Intel Mac yet (GAN-31).
+  zip. The x86_64 slice was run once under Rosetta, on 2026-12-23, from the
+  unpacked 1.0 zip with `arch -x86_64` against scratch settings: it read its
+  config, took a link, removed a tracking parameter and showed the picker.
+  Nobody has run it on an Intel Mac, the owner has none, and the README says
+  so. Do not claim more than that.
 - A downloaded copy is quarantined and, being ad-hoc signed, is refused on
   first launch. The README's Download section gives the way round it. A zip
   made and unpacked on the same Mac is not quarantined, so that refusal cannot

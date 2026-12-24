@@ -35,22 +35,6 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-31 The release has never been run on an Intel Mac
-
-`scripts/build-app.sh` builds a universal app, and `check-bundle.sh` checks
-that the executable holds an x86_64 slice with the right minimum macOS and a
-valid signature. The x86_64 half has been run once under Rosetta, on
-2026-12-23: the app unpacked from `build/Gantry-1.0-universal.zip`, started
-with `arch -x86_64` against scratch settings, read its `config.json`, took a
-link, removed its tracking parameter and showed the picker. That exercises the
-Intel code but not an Intel Mac, where the processor, the graphics and
-possibly the macOS version differ. The unit tests still cannot be run for
-x86_64 (see AGENTS.md, "Before committing").
-Start: on an Intel Mac, open the app from a downloaded release zip, make it
-the default browser and send it a link.
-Done: the README can say the download was tried on an Intel Mac, or a bug
-found there has its own entry.
-
 ### GAN-40 A regex rule can be passed by a link that only spells its site
 
 Regex patterns see the link as text and nothing tells the host from the rest,
