@@ -53,6 +53,12 @@ prompt.
    installed, it opens in that app (see [Desktop-app handoffs](#desktop-app-handoffs)).
 4. Otherwise the default action applies: a fixed browser, or the picker.
 
+Rules and handoffs see the link after its tracking parameters have been removed, which is also
+the link that gets opened. While "Remove tracking parameters" is on in General, a pattern such
+as `utm_source=newsletter` therefore matches nothing; switch the setting off to route on those
+parameters. **Try a link** in General goes through the same steps as a real link and says when
+parameters were removed and what the rules were given.
+
 A rule matches when any of its URL patterns match **and** (if it lists source apps) the link
 was clicked in one of them. A rule can have only patterns, only source apps, or both.
 
@@ -129,7 +135,8 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
 
 ## Other bits
 
-- Tracking parameters (`utm_*`, `fbclid`, `gclid`, …) are stripped before opening (toggle in General).
+- Tracking parameters (`utm_*`, `fbclid`, `gclid`, …) are stripped before rules run and before
+  the link is opened (toggle in General).
 - The menu-bar menu switches the default action quickly.
 - The Browsers tab chooses which browsers and profiles the picker offers and in what order:
   drag to reorder, and the picker's number keys follow. A browser or profile that turns up

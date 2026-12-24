@@ -93,16 +93,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         state.reloadIfChangedOnDisk()
         let config = state.config
-        let url = config.stripTracking ? URLCleaner.clean(original) : original
-        let forcePrompt = config.promptModifier.isHeld
+        // `Router.plan` is also what "Try a link" in Settings reports, so the two cannot disagree.
+        let plan = Router.plan(
+            for: original, sourceApp: source, forcePrompt: config.promptModifier.isHeld, config: config)
+        let url = plan.url
         // A desktop app takes its own links when no rule claims them; if it isn't installed the
         // link is routed as usual.
-        if let handoff = Router.handoff(url: url, sourceApp: source, forcePrompt: forcePrompt, config: config),
-            HandoffLauncher.open(handoff)
-        {
-            return
-        }
-        let resolution = Router.resolve(url: url, sourceApp: source, forcePrompt: forcePrompt, config: config)
+        if let handoff = plan.handoff, HandoffLauncher.open(handoff) { return }
+        let resolution = plan.resolution
         var note: String?
         if case .open(let target) = resolution.action {
             let name = state.name(for: target)
