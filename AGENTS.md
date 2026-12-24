@@ -155,9 +155,10 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
 
 - One change does one thing. Something separately shippable that turns up on
   the way becomes a `TODO.md` entry, not an extra commit.
-- Work happens on a branch. Adding or re-sorting `TODO.md` entries may go
-  straight to `main`; removing an entry happens in the change that does the
-  work.
+- Work happens on a branch. Documentation and notes about how the project is
+  run (this file, the README, adding or re-sorting `TODO.md` entries) need no
+  pull request and may go straight to `main`. Removing a `TODO.md` entry
+  happens in the change that does the work.
 - Pull requests are squash-merged, so the description becomes the commit
   message. Follow [the template](.github/pull_request_template.md): why, what
   changed, validation. Write it for a `git log` reader and rewrite it whole
