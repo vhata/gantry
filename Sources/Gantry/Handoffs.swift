@@ -24,11 +24,18 @@ enum HandoffLauncher {
     }
 }
 
-/// The General tab's switches for desktop-app handoffs.
+/// The Apps tab: one switch per desktop app that can take over its own links.
 struct HandoffSettings: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
+        Form {
+            switches
+        }
+        .formStyle(.grouped)
+    }
+
+    private var switches: some View {
         Section {
             ForEach(HandoffApp.allCases, id: \.self) { app in
                 let installed = HandoffLauncher.isInstalled(app)

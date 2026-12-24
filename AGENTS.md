@@ -39,12 +39,14 @@ and include its ID in the commit message.
   document support. Browsers are told apart by declaring the `file` URL scheme
   (`AppClassifier`). A browser that fails that test can be added by hand in
   the Browsers tab.
-- Discord, Spotify, Music and the App Store do not claim their web domains as
-  universal links on macOS (no `applinks:` entry in their signatures), so
+- Discord, Spotify, Music, the App Store and WhatsApp do not claim their web
+  domains as universal links on macOS (no `applinks:` entry in their
+  signatures), so
   handing them an https link does nothing useful. `HandoffRewriter` turns the
   link into the app's own scheme first. Discord's client reads only the path
   of a `discord:` URL; Spotify wants `spotify:<kind>:<id>`, not
-  `spotify://`.
+  `spotify://`. WhatsApp for Mac is `net.whatsapp.WhatsApp` and registers
+  `whatsapp:`; only `whatsapp://send?phone=…&text=…` is mapped.
 - The app was called Switchyard until December 2026. Its settings lived in
   `~/Library/Application Support/Switchyard/`; `AppState` copies them to the
   new location on first launch. Keep that migration until old installs are

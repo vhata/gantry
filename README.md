@@ -54,7 +54,7 @@ In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the li
 ## Desktop-app handoffs
 
 Some links are better opened in the service's own app than in a browser tab. Each handoff has
-a switch under **Open in the desktop app** in the General tab, and all of them start off.
+a switch in the Apps tab, and all of them start off.
 
 | App       | Links handed over                                                             | Opened as                         |
 |-----------|-------------------------------------------------------------------------------|-----------------------------------|
@@ -62,6 +62,7 @@ a switch under **Open in the desktop app** in the General tab, and all of them s
 | Spotify   | `open.spotify.com/` `track`, `album`, `artist`, `playlist`, `show`, `episode` | `spotify:track:<id>` and so on    |
 | Music     | `music.apple.com/<country>/` `album`, `playlist`, `artist`, `song`, `station`, `music-video` | `music://music.apple.com/…` |
 | App Store | `apps.apple.com/…/app/…/id<number>`                                           | `macappstore://apps.apple.com/…`  |
+| WhatsApp  | `wa.me/<number>` and `api.whatsapp.com/send?phone=<number>`                   | `whatsapp://send?phone=<number>`  |
 
 Any other link on those sites (an invite, a marketing page, an account page) goes to the
 browser as before. So does every link when the app is not installed.
@@ -71,6 +72,11 @@ A rule that matches the link always wins over a handoff, including a rule whose 
 key shows the picker instead. A link clicked inside the app itself is not handed back to it.
 Discord links go to Discord, or to Discord Canary if only that is installed;
 `canary.discord.com` links prefer Canary.
+
+WhatsApp links carry their `text` message across, and a number written with a leading `+`,
+spaces or dashes is reduced to its digits. Links with no phone number in them stay in the
+browser: `wa.me/message/…` short links, QR codes, `chat.whatsapp.com` group invites and
+channels.
 
 App Store links for iPhone-only apps are handed over too, because the link does not say which
 platform an app is for.

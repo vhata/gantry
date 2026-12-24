@@ -2,7 +2,7 @@ import Foundation
 
 /// A desktop app that can take over web links for its own service.
 public enum HandoffApp: String, CaseIterable, Sendable {
-    case discord, spotify, appleMusic, appStore
+    case discord, spotify, appleMusic, appStore, whatsApp
 
     public var title: String {
         switch self {
@@ -10,6 +10,7 @@ public enum HandoffApp: String, CaseIterable, Sendable {
         case .spotify: return "Spotify"
         case .appleMusic: return "Music"
         case .appStore: return "App Store"
+        case .whatsApp: return "WhatsApp"
         }
     }
 
@@ -20,6 +21,7 @@ public enum HandoffApp: String, CaseIterable, Sendable {
         case .spotify: return "open.spotify.com tracks, albums, artists, playlists, shows and episodes"
         case .appleMusic: return "music.apple.com albums, playlists, artists, songs, stations and videos"
         case .appStore: return "apps.apple.com app pages"
+        case .whatsApp: return "wa.me and api.whatsapp.com links that start a chat with a phone number"
         }
     }
 
@@ -30,6 +32,7 @@ public enum HandoffApp: String, CaseIterable, Sendable {
         case .spotify: return ["com.spotify.client"]
         case .appleMusic: return ["com.apple.Music"]
         case .appStore: return ["com.apple.AppStore"]
+        case .whatsApp: return ["net.whatsapp.WhatsApp"]
         }
     }
 }
@@ -65,6 +68,14 @@ public enum HandoffRewriter {
             return appleMusic(segments, query: components.percentEncodedQuery)
         case "apps.apple.com":
             return appStore(segments, query: components.percentEncodedQuery)
+        case "wa.me":
+            guard segments.count == 1 else { return nil }
+            return whatsApp(number: segments[0].removingPercentEncoding, components)
+        case "api.whatsapp.com":
+            guard segments == ["send"] else { return nil }
+            let phones = components.queryItems?.filter { $0.name == "phone" } ?? []
+            guard phones.count == 1 else { return nil }
+            return whatsApp(number: phones[0].value, components)
         default:
             return nil
         }
@@ -136,6 +147,29 @@ public enum HandoffRewriter {
             let url = rebuilt(scheme: "macappstore", host: "apps.apple.com", segments: segments, query: query)
         else { return nil }
         return Handoff(app: .appStore, url: url, bundleIDs: HandoffApp.appStore.bundleIDs)
+    }
+
+    // MARK: WhatsApp
+
+    /// `wa.me/<number>` and `api.whatsapp.com/send?phone=<number>` become
+    /// `whatsapp://send?phone=<digits>`, with `text` carried over as it was encoded and every
+    /// other parameter dropped. The number may be written with a leading `+`, spaces and dashes.
+    /// Links without a usable number stay in the browser, and so do short links
+    /// (`wa.me/message/…`), QR codes, group invites and channels, which have no documented form
+    /// in the `whatsapp:` scheme.
+    private static func whatsApp(number: String?, _ components: URLComponents) -> Handoff? {
+        guard var number = number?.trimmingCharacters(in: .whitespaces) else { return nil }
+        if number.hasPrefix("+") { number.removeFirst() }
+        number.removeAll { $0 == " " || $0 == "-" }
+        // International numbers run to 15 digits; anything very short is not one.
+        guard (7...15).contains(number.count), number.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+
+        let texts = components.percentEncodedQueryItems?.filter { $0.name == "text" } ?? []
+        guard texts.count <= 1 else { return nil }
+        var link = "whatsapp://send?phone=\(number)"
+        if let text = texts.first?.value, !text.isEmpty { link += "&text=\(text)" }
+        guard let url = URL(string: link) else { return nil }
+        return Handoff(app: .whatsApp, url: url, bundleIDs: HandoffApp.whatsApp.bundleIDs)
     }
 
     // MARK: Shared
