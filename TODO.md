@@ -70,17 +70,6 @@ Start: `PickerController` in `Sources/Gantry/Picker.swift`; `route` and
 Done: every link either opens somewhere, or is offered again, or is logged
 with the reason it was dropped.
 
-### GAN-14 A slow regex rule can freeze the app
-
-Found by code review, demonstrated: a rule such as
-`^https://(\w+\.?)+\.corp\.example\.com/` takes seconds on a 28-character
-host and roughly quadruples per two more characters. Matching runs on the
-main thread for every link, and each regex is recompiled on every match.
-Start: `Matcher.matches` in `Sources/GantryCore/Router.swift`.
-Done: compiled patterns are reused, and a pathological pattern cannot block
-link handling for more than a moment (a length cap on the matched text, a
-time budget, or matching off the main thread), with a test.
-
 ### GAN-15 Bundle identifiers are compared case-sensitively
 
 Found by code review. LaunchServices resolves bundle identifiers without

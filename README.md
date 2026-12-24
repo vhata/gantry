@@ -43,6 +43,10 @@ was clicked in one of them. A rule can have only patterns, only source apps, or 
 |                 | `http://*`                      | whole URL (pattern includes a scheme)             |
 | Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, case-insensitive                     |
 
+A regex gets 50 ms per link. One that takes longer (usually nested repetition such as
+`(\w+\.?)+`) is treated as not matching for that link, and the app writes a line to the system
+log naming the pattern.
+
 Targets can be any installed browser, a specific profile of a Chromium-family browser
 (Chrome, Vivaldi, Brave, Edge, Chromium), any other app via **Other App…**, "Ask me", or
 "Default", which follows whatever you set for links without a rule. A "Default" rule is
