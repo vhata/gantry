@@ -64,9 +64,14 @@ struct URLText: Equatable {
     /// One way of writing an address, cut where its host part ends.
     struct Spelling: Equatable {
         var scheme: String
-        /// The user, host and port: everything between the scheme and the first "/", "?" or "#".
-        var authority: String
+        /// The user and password with their "@", or empty.
+        var login: String
+        /// The host and port.
+        var site: String
         var rest: String
+
+        /// The user, host and port: everything between the scheme and the first "/", "?" or "#".
+        var authority: String { login + site }
     }
 
     /// Other ways of writing the same address, for patterns that are compared with the URL's
@@ -79,10 +84,10 @@ struct URLText: Equatable {
         while bareHost.hasSuffix(".") { bareHost.removeLast() }
         let paths = rest.hasPrefix("/") ? [rest] : [rest, "/" + rest]
 
-        var result = [Spelling(scheme: scheme, authority: userInfo + host + port, rest: rest)]
+        var result = [Spelling(scheme: scheme, login: userInfo, site: host + port, rest: rest)]
         for path in paths {
-            for authority in [bareHost + port, String(bareHost)] {
-                let candidate = Spelling(scheme: scheme, authority: authority, rest: path)
+            for site in [bareHost + port, String(bareHost)] {
+                let candidate = Spelling(scheme: scheme, login: "", site: site, rest: path)
                 if !result.contains(candidate) { result.append(candidate) }
             }
         }
