@@ -14,11 +14,15 @@ enum HandoffLauncher {
         app.bundleIDs.contains { BrowserCatalog.appURL(bundleID: $0) != nil }
     }
 
-    /// Returns false if none of the handoff's apps is installed (caller routes the link as usual).
-    static func open(_ handoff: Handoff) -> Bool {
+    /// Returns false if none of the handoff's apps is installed, in which case nothing was
+    /// started and `completion` is never called (the caller routes the link as usual).
+    ///
+    /// As with `Launcher.open`, an installed app can still fail to launch. `completion` runs on
+    /// the main thread once the system reports the outcome, with the error if there was one.
+    static func open(_ handoff: Handoff, completion: @escaping (Error?) -> Void) -> Bool {
         guard let appURL = appURL(for: handoff) else { return false }
         NSWorkspace.shared.open([handoff.url], withApplicationAt: appURL, configuration: .init()) { _, error in
-            if let error { NSLog("Gantry: handoff to \(handoff.app.title) failed: \(error.localizedDescription)") }
+            DispatchQueue.main.async { completion(error) }
         }
         return true
     }

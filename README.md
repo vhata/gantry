@@ -134,6 +134,16 @@ reason. The logged link leaves out its query string, since that is where sign-in
 log show --last 1h --predicate 'process == "Gantry" and eventMessage contains "dropped"'
 ```
 
+Everything else Gantry has to report goes to the same place: a browser or desktop app that
+failed to open a link, settings that could not be read or saved, a regex rule that took too
+long and was skipped. This shows all of it:
+
+```sh
+log show --last 1h --predicate 'subsystem == "net.vhata.gantry"'
+```
+
+Use `log stream` with the same predicate to watch lines as they happen.
+
 ## Desktop-app handoffs
 
 Some links are better opened in the service's own app than in a browser tab. Each handoff has
@@ -148,7 +158,8 @@ a switch in the Apps tab, and all of them start off.
 | WhatsApp  | `wa.me/<number>` and `api.whatsapp.com/send?phone=<number>`                   | `whatsapp://send?phone=<number>`  |
 
 Any other link on those sites (an invite, a marketing page, an account page) goes to the
-browser as before. So does every link when the app is not installed.
+browser as before. So does every link when the app is not installed, and a link the app
+was found for but failed to open.
 
 A rule that matches the link always wins over a handoff, including a rule whose target is
 "Default", so a rule is how you keep one kind of link in the browser. Holding the "always ask"

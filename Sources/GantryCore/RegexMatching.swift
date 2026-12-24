@@ -87,9 +87,8 @@ enum RegexSearch {
             return false
         case .overBudget:
             let milliseconds = Int(defaultBudget * 1000)
-            NSLog(
-                "Gantry: regex %@ took longer than %d ms on a link and was treated as not matching", pattern,
-                milliseconds)
+            CoreLog.write(
+                "regex \(pattern) took longer than \(milliseconds) ms on a link and was treated as not matching")
             return false
         }
     }

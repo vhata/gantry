@@ -54,10 +54,10 @@ final class AppState: ObservableObject {
         guard let legacy = legacyConfigURL else { return false }
         do {
             guard try LegacySettings.copy(from: legacy, to: configURL) else { return false }
-            NSLog("%@", "Gantry: copied settings from \(legacy.path)")
+            log("copied settings from \(legacy.path)")
             return true
         } catch {
-            NSLog("%@", "Gantry: could not copy old settings: \(error.localizedDescription)")
+            log("could not copy old settings: \(error.localizedDescription)")
             return false
         }
     }
@@ -68,7 +68,7 @@ final class AppState: ObservableObject {
         var config = loaded
         config.rules = UniqueIDs.rules(loaded.rules)
         if config.rules != loaded.rules {
-            NSLog("%@", "Gantry: config.json has rules or patterns that share an id; the later ones were given new ids")
+            log("config.json has rules or patterns that share an id; the later ones were given new ids")
         }
         return config
     }
@@ -158,14 +158,14 @@ final class AppState: ObservableObject {
             isReloading = true
             config = loaded
             isReloading = false
-            NSLog("Gantry: reloaded config.json after an outside change")
+            log("reloaded config.json after an outside change")
             refresh()
         }
     }
 
     private func save() {
         guard !savingSuspended else {
-            NSLog("Gantry: not saving, because config.json exists but could not be opened")
+            log("not saving, because config.json exists but could not be opened")
             return
         }
         do {
@@ -173,7 +173,7 @@ final class AppState: ObservableObject {
             lastSaveFailed = false
         } catch {
             // Say so once, not at every change made while the file cannot be written.
-            NSLog("%@", "Gantry: could not save config: \(error.localizedDescription)")
+            log("could not save config: \(error.localizedDescription)")
             guard !lastSaveFailed else { return }
             lastSaveFailed = true
             tellUser(
@@ -194,7 +194,7 @@ final class AppState: ObservableObject {
             try data.write(to: copy, options: .atomic)
             return true
         } catch {
-            NSLog("Gantry: could not keep a copy of config.json: \(error.localizedDescription)")
+            log("could not keep a copy of config.json: \(error.localizedDescription)")
             return false
         }
     }
@@ -220,7 +220,7 @@ final class AppState: ObservableObject {
     /// Shows an alert once the app is running. Alerts queue up rather than stack.
     private func tellUser(_ headline: String, _ details: String) {
         // The text can quote values from the file, so it must not be the format string.
-        NSLog("%@", "Gantry: \(headline). \(details)")
+        log("\(headline). \(details)")
         pendingNotices.append((headline, details))
         DispatchQueue.main.async { [weak self] in self?.showNextNotice() }
     }
@@ -258,7 +258,7 @@ final class AppState: ObservableObject {
     func makeDefaultBrowser() {
         NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "http") {
             [weak self] error in
-            if let error { NSLog("Gantry: set default failed: \(error.localizedDescription)") }
+            if let error { log("set default failed: \(error.localizedDescription)") }
             DispatchQueue.main.async { self?.refresh() }
         }
     }
