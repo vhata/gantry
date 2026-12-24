@@ -80,6 +80,8 @@ private struct GeneralTab: View {
                 Toggle("Remove tracking parameters (utm_*, fbclid, gclid, …)", isOn: $state.config.stripTracking)
             }
 
+            HandoffSettings()
+
             Section("Try a link") {
                 TextField("URL", text: $testURL, prompt: Text("https://github.com/…"))
                     .autocorrectionDisabled()
@@ -96,6 +98,11 @@ private struct GeneralTab: View {
         guard !text.isEmpty else { return nil }
         if !text.contains("://") { text = "https://" + text }
         guard let url = URL(string: text), url.host != nil else { return "Not a valid URL." }
+        if let handoff = Router.handoff(url: url, sourceApp: nil, config: state.config) {
+            return HandoffLauncher.isInstalled(handoff)
+                ? "No rule matches → handed to \(handoff.app.title) as \(handoff.url.absoluteString)."
+                : "No rule matches, and \(handoff.app.title) is not installed, so the default applies."
+        }
         let result = Router.resolve(url: url, sourceApp: nil, config: state.config)
         let via = result.rule.map { "Rule “\($0.name)”" } ?? "No rule matches (default)"
         return "\(via) → \(state.name(for: result.action)). Rules limited to a source app are skipped here."

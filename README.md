@@ -26,7 +26,9 @@ script, which is fine for running it locally but not for handing the built app t
 
 1. If the "always ask" modifier key (default: fn) is held, show the picker.
 2. Otherwise the first enabled rule that matches wins (top to bottom).
-3. Otherwise the default action applies: a fixed browser, or the picker.
+3. Otherwise, if the link belongs to a desktop app whose handoff is switched on and the app is
+   installed, it opens in that app (see [Desktop-app handoffs](#desktop-app-handoffs)).
+4. Otherwise the default action applies: a fixed browser, or the picker.
 
 A rule matches when any of its URL patterns match **and** (if it lists source apps) the link
 was clicked in one of them. A rule can have only patterns, only source apps, or both.
@@ -48,6 +50,30 @@ useful above a broader one: send `maps.google.com` to the default while the rest
 `google.com` goes to a work profile.
 
 In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the link; Esc cancels.
+
+## Desktop-app handoffs
+
+Some links are better opened in the service's own app than in a browser tab. Each handoff has
+a switch under **Open in the desktop app** in the General tab, and all of them start off.
+
+| App       | Links handed over                                                             | Opened as                         |
+|-----------|-------------------------------------------------------------------------------|-----------------------------------|
+| Discord   | `discord.com/channels/…` (servers, channels, messages, DMs)                   | `discord://-/channels/…`          |
+| Spotify   | `open.spotify.com/` `track`, `album`, `artist`, `playlist`, `show`, `episode` | `spotify:track:<id>` and so on    |
+| Music     | `music.apple.com/<country>/` `album`, `playlist`, `artist`, `song`, `station`, `music-video` | `music://music.apple.com/…` |
+| App Store | `apps.apple.com/…/app/…/id<number>`                                           | `macappstore://apps.apple.com/…`  |
+
+Any other link on those sites (an invite, a marketing page, an account page) goes to the
+browser as before. So does every link when the app is not installed.
+
+A rule that matches the link always wins over a handoff, including a rule whose target is
+"Default", so a rule is how you keep one kind of link in the browser. Holding the "always ask"
+key shows the picker instead. A link clicked inside the app itself is not handed back to it.
+Discord links go to Discord, or to Discord Canary if only that is installed;
+`canary.discord.com` links prefer Canary.
+
+App Store links for iPhone-only apps are handed over too, because the link does not say which
+platform an app is for.
 
 ## Upgrading from Switchyard
 
@@ -75,5 +101,5 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
     ./scripts/check.sh       # every check; run before committing
     ./scripts/screenshots.sh # regenerate the pictures above from made-up rules
 
-`Sources/GantryCore` holds the pure logic (models, matcher, router, cleaner);
+`Sources/GantryCore` holds the pure logic (models, matcher, router, handoffs, cleaner);
 `Sources/Gantry` is the AppKit/SwiftUI app.

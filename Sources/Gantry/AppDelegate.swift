@@ -57,9 +57,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         state.reloadIfChangedOnDisk()
         let config = state.config
         let url = config.stripTracking ? URLCleaner.clean(original) : original
-        let resolution = Router.resolve(
-            url: url, sourceApp: source,
-            forcePrompt: config.promptModifier.isHeld, config: config)
+        let forcePrompt = config.promptModifier.isHeld
+        // A desktop app takes its own links when no rule claims them; if it isn't installed the
+        // link is routed as usual.
+        if let handoff = Router.handoff(url: url, sourceApp: source, forcePrompt: forcePrompt, config: config),
+            HandoffLauncher.open(handoff)
+        {
+            return
+        }
+        let resolution = Router.resolve(url: url, sourceApp: source, forcePrompt: forcePrompt, config: config)
         if case .open(let target) = resolution.action, Launcher.open(url, target: target) { return }
         // Asked to prompt, or the chosen app is gone.
         pending.append(url)
