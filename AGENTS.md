@@ -104,9 +104,9 @@ and include its ID in the commit message.
 - The app reloads `config.json` when it changes on disk, so an edit takes
   effect without a restart. An edit that does not parse is ignored, and the
   next settings change in the app overwrites it. A rule or setting that cannot
-  be read is skipped and the rest loads. Either way the app shows an alert
-  (a modal one, on the owner's screen) and copies the file to
-  `config.unreadable.json`.
+  be read is not used, stays in the file, and the rest loads. Either way the
+  app shows an alert (a modal one, on the owner's screen) and copies the file
+  to `config.unreadable.json`.
 - `Config.init(from:)` does not throw for a bad value; it reports through
   `Config.load(from:)`. File reading and writing is `ConfigFile` in
   GantryCore, so it has tests. `URL.resolvingSymlinksInPath` leaves a symlink
