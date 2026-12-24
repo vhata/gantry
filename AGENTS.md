@@ -41,6 +41,12 @@ and include its ID in the commit message.
   pattern from its id, kind and value), so carried-over data that hangs off a
   pattern is kept by the rule, keyed by pattern id, where a rebuild cannot
   drop it.
+- A wildcard pattern with a path is cut into scheme, login, host with port, and
+  the rest (`URLText`), and so is the link; a `*` stays in the piece it is
+  written in (`Matcher.wildcardMatches` lists the two exceptions). Foundation
+  shapes what the link's text can hold: `URL(string:)` percent-encodes every
+  `@` of the host part but the last and a `\` in the login, refuses a `\` in
+  the host, and `URL.host` comes back percent-decoded (`TODO.md`, GAN-41).
 - Regex patterns match the whole URL including its scheme. Velja matches
   without the scheme, so patterns copied from it need `^` rewritten to
   `^https?://(www\.)?`.

@@ -199,13 +199,19 @@ private let gridPatterns = [
         }
     }
     #expect(lost == expectedLost, "\(lost.joined(separator: "\n"))")
-    #expect(lost.allSatisfy { $0.contains("//evil.net/") || $0.contains("/a/admin/") })
+    #expect(lost.allSatisfy { $0.contains("//evil.net/") || $0.contains("/a/admin/") || $0 == lostToTheLogin })
     #expect(gained == expectedGained, "\(gained.joined(separator: "\n"))")
     #expect(same > 1500)
 }
 
-/// Every pair the grid stopped matching. In each the old match needed a `*` written before the
-/// pattern's first "/", "?" or "#" to run past the end of the link's host, into its path.
+/// The one pair of this grid that stopped matching later, when a host `*` was also kept from
+/// crossing the link's "@": here it took in "com@evil.net", though the link goes to evil.net.
+/// `WildcardLoginBoundaryTests` pins that change over its own grid.
+private let lostToTheLogin = "example.*/*  https://example.com@evil.net/"
+
+/// Every pair the grid stopped matching. In each but `lostToTheLogin` the old match needed a `*`
+/// written before the pattern's first "/", "?" or "#" to run past the end of the link's host,
+/// into its path.
 private let expectedLost = [
     "*://example.com/*  https://evil.net/x://example.com/a",
     "*.com:8443/*  https://evil.net/x.example.com:8443/a",
@@ -227,6 +233,7 @@ private let expectedLost = [
     "*example.com/*  https://evil.net/x://example.com/a",
     "http*://example.com/*  https://evil.net/x://example.com/a",
     "*.example.com:8443/*  https://evil.net/x.example.com:8443/a",
+    lostToTheLogin,
     "example.*/admin/*  https://example.org/a/admin/x",
     "*.*/admin/*  https://example.org/a/admin/x",
     "*.*/admin/*  https://evil.net/example.com/admin/users",

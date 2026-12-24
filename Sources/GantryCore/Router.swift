@@ -128,12 +128,24 @@ public enum Matcher {
     /// scheme, and so is the link. The part before the cut is matched against the link's host
     /// part and the part after it against the link's path, query and fragment, so a `*` written
     /// in the host cannot take in another host and the start of its path: "*.x.com/*" does not
-    /// match "https://evil.net/a.x.com/". Two shapes are let past the cut, as neither can make
-    /// one site pass for another:
+    /// match "https://evil.net/a.x.com/".
+    ///
+    /// The host part is cut again at its "@", into the login and the host with its port:
+    /// - a pattern that writes no login is matched against the link's host and port, and the
+    ///   link's login is not looked at. A `*` in its host or scheme therefore cannot take in an
+    ///   "@": "x.*/admin/*" does not match "https://x.com@evil.net/admin/a", whose host is
+    ///   evil.net;
+    /// - a pattern that writes one ("*@x.com/*") has what is before its "@" matched against the
+    ///   link's login and what is after it against the link's host and port, so the link must
+    ///   have a login and no `*` crosses from one to the other.
+    ///
+    /// Two shapes are let past these cuts:
     /// - a host part that is only `*` ("*/admin/*", "https://*/pull/*") names no site, so it
-    ///   stands for any host and may go on into the path;
+    ///   stands for any host, with or without a login, and may go on into the path;
     /// - a `*` that is the last character of a pattern with no path ("https://x.com*") runs to
-    ///   the end of the link.
+    ///   the end of the link, through an "@" as well. Such a pattern says how a link starts, not
+    ///   which site it is on: it matches "https://x.com.evil.net/" and "https://x.com@evil.net/".
+    ///   The `*`s before that last one still stop at an "@".
     ///
     /// A pattern with a scheme ("https://*.x.com/*", "*://x.com/*") has the scheme matched along
     /// with the host. Without one the link's scheme is not looked at. Each spelling of the link
@@ -146,12 +158,21 @@ public enum Matcher {
             return [host, URLText.canonicalHost(host)].contains { RegexSearch.matches(regex, in: $0) }
         }
 
-        let authority = parts.userInfo + parts.host + parts.port
+        let site = parts.host + parts.port
+        let authority = parts.userInfo + site
         let anyHost = !authority.isEmpty && authority.allSatisfy { $0 == "*" }
         let whole = wildcardRegex(pattern)
-        let head = wildcardRegex(parts.scheme + authority)
+        // The pattern's login, if it writes one, and its host and port. Without a login the
+        // scheme goes with the host, as there is nothing between them.
+        let login = parts.userInfo.isEmpty ? nil : wildcardRegex(parts.scheme + parts.userInfo)
+        let host = wildcardRegex(login == nil ? parts.scheme + site : site)
         // Nil when the pattern ends in the host part with a `*`, which then covers the rest.
         let rest = parts.rest.isEmpty && authority.hasSuffix("*") ? nil : wildcardRegex(parts.rest)
+        // For such a pattern with no login: the same text over a link with its login left in,
+        // where only that last `*` may cross the "@".
+        let runningOn =
+            rest == nil && login == nil
+            ? wildcardRegex(String((parts.scheme + site).dropLast()), star: "[^@]*", anchoredAtEnd: false) : nil
 
         // Which of the link's scheme and nothing the pattern is lined up after. "://" after the
         // path has started ("x.com/login?next=https://*") is not a scheme, but such a pattern is
@@ -166,19 +187,28 @@ public enum Matcher {
             if fromHost { starts.append("") }
             return starts.contains { start in
                 if anyHost { return RegexSearch.matches(whole, in: start + link.authority + link.rest) }
-                guard RegexSearch.matches(head, in: start + link.authority) else { return false }
+                if let runningOn, !link.login.isEmpty, RegexSearch.matches(runningOn, in: start + link.authority) {
+                    return true
+                }
+                if let login {
+                    guard RegexSearch.matches(login, in: start + link.login) else { return false }
+                    guard RegexSearch.matches(host, in: link.site) else { return false }
+                } else {
+                    guard RegexSearch.matches(host, in: start + link.site) else { return false }
+                }
                 return rest.map { RegexSearch.matches($0, in: link.rest) } ?? true
             }
         }
     }
 
-    /// The anchored regular expression for wildcard text: `*` is any run of characters and
-    /// everything else stands for itself.
-    private static func wildcardRegex(_ text: String) -> String {
+    /// The regular expression for wildcard text, anchored at the start and, unless told
+    /// otherwise, at the end: `*` is any run of characters (or what `star` allows) and everything
+    /// else stands for itself.
+    private static func wildcardRegex(_ text: String, star: String = ".*", anchoredAtEnd: Bool = true) -> String {
         let body = text.components(separatedBy: "*")
             .map(NSRegularExpression.escapedPattern(for:))
-            .joined(separator: ".*")
-        return "^" + body + "$"
+            .joined(separator: star)
+        return "^" + body + (anchoredAtEnd ? "$" : "")
     }
 }
 

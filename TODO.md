@@ -68,16 +68,40 @@ the default browser and send it a link.
 Done: the README can say the download was tried on an Intel Mac, or a bug
 found there has its own entry.
 
-### GAN-34 A wildcard `*` in the host can run past an `@`
+### GAN-40 A regex rule can be passed by a link that only spells its site
 
-Left over from GAN-28, which stopped a host `*` crossing `/`, `?` and `#`. The
-host part of a wildcard with a path is still matched against the user name,
-host and port as one piece of text, so `example.*/admin/*` matches
-`https://example.com@evil.net/admin/x`: the `*` takes in `com@evil.net`,
-though the link goes to `evil.net`. Host-only patterns (`example.*`) are not
-affected; they see `url.host`. Patterns such as `*@example.com/*` name a user
-on purpose and must keep working.
-Start: `Matcher.wildcardMatches` in `Sources/GantryCore/Router.swift` and
-`URLText.spellingParts`.
-Done: a `*` in the host of a pattern that has no `@` cannot match across the
-`@` of a link, with tests, and the README says so.
+Regex patterns see the link as text and nothing tells the host from the rest,
+so an expression that looks tied to a site matches links to another one.
+Checked on 2026-12-23: `^https://example\.com` and the form AGENTS.md gives
+for patterns copied from Velja, `^https?://(www\.)?example\.com`, both match
+`https://example.com@evil.net/`, whose host is `evil.net`. The README's own
+example, `^https://[^/]+\.corp\.acme\.io/`, does not match
+`https://x.corp.acme.io@evil.net/` but does match
+`https://evil.net?x.corp.acme.io/` and `https://evil.net#x.corp.acme.io/`,
+because `[^/]+` runs past `?` and `#`. Domain patterns are not affected by a
+user name: they compare `url.host` (`domainPatternsDoNotSeeTheLogin`).
+Start: `case .regex` in `Matcher.matches` in `Sources/GantryCore/Router.swift`
+and the Regex lines of the README. Decide between documenting it (a safer
+example such as `^https://([^/?#@]+\.)?corp\.acme\.io(:\d+)?([/?#]|$)`, and a
+sentence on `@`, `?` and `#`), a warning in the rule editor
+(`Matcher.problem`), or both. The matcher cannot fix an expression it is given.
+Done: the README's regex example cannot be passed by a link to another host,
+and the README says what a regex must do to pin the host.
+
+### GAN-41 A percent-encoded `/`, `?`, `#`, `@` or `\` in a link's host fools host matching
+
+`URL.host` returns the host percent-decoded, so
+`URL(string: "https://evil.net%2F.example.com/a")!.host` is
+`evil.net/.example.com`. Checked on 2026-12-23: the Domain pattern
+`example.com` and the Wildcard patterns `*.example.com` and
+`*.example.com/*` all match that link, and Domain matches the same link with
+`%5C`, `%40`, `%3F` or `%23` in place of `%2F`. No such host can exist in DNS.
+Not checked: what each browser does when handed such a link (it is expected to
+refuse it, which would make this a rule choosing the browser that shows an
+error, not a way to reach a site).
+Start: `Matcher.domainMatches` and the host-only branch of
+`Matcher.wildcardMatches` in `Sources/GantryCore/Router.swift`, which read
+`url.host`; `URLText` for the host as the link's text has it.
+Done: a link whose host holds a percent-encoded character that would end the
+host matches no Domain or host Wildcard pattern for another site, with tests;
+or the entry is deleted with a note of what browsers do with such links.

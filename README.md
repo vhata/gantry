@@ -100,11 +100,22 @@ Every kind ignores case. The details, for when a rule does not do what you expec
   comes after against the path, query and fragment. So a `*` after the cut crosses `/`
   (`example.com/*` matches `example.com/a/b?c`), and a `*` before it stops at the end of the
   host: `*.example.com/*` matches `https://docs.example.com/a` and not
-  `https://evil.net/x.example.com/`. Two exceptions, neither of which names a site that
-  another could pass for. A host that is only `*` means any host and may run on into the
-  path, so `*/pull/*` and `https://*/pull/*` find `/pull/` at any depth. A `*` that ends a
-  pattern with no path runs to the end of the link, so `https://example.com*` matches
-  `https://example.com/docs`.
+  `https://evil.net/x.example.com/`. Two exceptions. A host that is only `*` names no site: it
+  means any host and may run on into the path, so `*/pull/*` and `https://*/pull/*` find
+  `/pull/` at any depth. A `*` that ends a pattern with no path runs to the end of the link,
+  so `https://example.com*` matches `https://example.com/docs`. That one says how a link
+  starts, not which site it is on: it also matches `https://example.com.evil.net/` and
+  `https://example.com@evil.net/`. Write `example.com/*` to name the site.
+- **Wildcard and the user name**: a link can carry a user name before its host
+  (`https://me@example.com/`), and the name can be made to look like a site:
+  `https://example.com@evil.net/` goes to `evil.net`. A pattern that has no `@` before its
+  path is matched against the host and port only, whatever the link's user name, so a `*` in
+  the host can take in part of the host and the port and nothing else: `example.*/admin/*`
+  matches `https://example.org/admin/x` and `https://me@example.org:8443/admin/x`, not
+  `https://example.com@evil.net/admin/x`. A pattern that does have one (`*@example.com/*`)
+  needs a link with a user name; what is before the `@` is matched against the user name and
+  password, what is after it against the host and port, and no `*` crosses from one to the
+  other.
 - **URL starts with** and **Wildcard** patterns with a path are tried against the link as it
   arrived and against tidier spellings of it: without a user name, without the port, without
   the host's trailing dot, and with the `/` that a bare `https://example.com` leaves out. So
