@@ -26,7 +26,8 @@ Either allow it by hand:
 
 1. Open Gantry. macOS says it could not verify the app is free of malware. Click **Done**.
 2. Open System Settings, go to **Privacy & Security** and scroll down to **Security**, where
-   Gantry is listed as blocked. Click **Open Anyway** and confirm.
+   Gantry is listed as blocked. Click **Open Anyway** and confirm with Touch ID or your
+   password.
 
 or clear the download flag in Terminal and then open it as usual:
 
