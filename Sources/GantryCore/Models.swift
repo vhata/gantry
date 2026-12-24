@@ -47,12 +47,24 @@ extension Action: Codable {
         }
     }
 
-    /// Whether `json` is an action this build reads in full: a `type` it knows and no key it
-    /// does not. Anything else is carried through a save as an `ActionAsRead`.
+    /// Whether `json` is an action this build reads in full: a `type` it knows, the fields that
+    /// type needs and no key it does not know. Anything else is carried through a save as an
+    /// `ActionAsRead`.
     static func understands(_ json: JSONValue) -> Bool {
-        guard case .object(let fields) = json, case .string(let type)? = fields["type"] else { return false }
-        return ["prompt", "open", "default"].contains(type)
-            && fields.keys.allSatisfy { CodingKeys(stringValue: $0) != nil }
+        guard case .object(let fields) = json, case .string(let type)? = fields["type"],
+            fields.keys.allSatisfy({ CodingKeys(stringValue: $0) != nil })
+        else { return false }
+        switch type {
+        case "prompt", "default": return true
+        case "open":
+            // What `init(from:)` insists on: without these it throws.
+            guard case .string? = fields["bundleID"] else { return false }
+            switch fields["profile"] {
+            case nil, .null?, .string?: return true
+            default: return false
+            }
+        default: return false
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -206,8 +218,9 @@ public struct RuleExtras: Hashable, Sendable {
 }
 
 /// An action as the file had it, kept when this build did not understand all of it: a `type` it
-/// does not know, which loads as `.prompt`, or a key it does not know. Saving writes `json` back
-/// for as long as the action is still `action`, the value it was read as. Once the user picks a
+/// does not know, which loads as `.prompt`, a key it does not know, or, for `defaultAction`, a
+/// value it could not read at all, which also loads as `.prompt`. Saving writes `json` back for
+/// as long as the action is still `action`, the value it was read as. Once the user picks a
 /// different action, that one is written instead and `json` is left out.
 public struct ActionAsRead: Hashable, Sendable {
     public var action: Action
@@ -219,6 +232,36 @@ public struct ActionAsRead: Hashable, Sendable {
         self.action = action
         self.json = json
     }
+}
+
+/// A setting as the file had it, kept when this build could not read it. The setting loads as
+/// `value`, its default, and saving writes `json` back for as long as it still has that value.
+/// Once it is changed in Gantry, the new value is written instead and `json` is left out.
+public struct AsRead<Value: Hashable & Sendable>: Hashable, Sendable {
+    public var value: Value
+    public var json: JSONValue
+}
+
+/// The top-level settings in the file that this build could not read, kept so that saving
+/// writes them back. `defaultAction` is not here: it has `Config.defaultActionAsRead`.
+public struct UnreadSettings: Hashable, Sendable {
+    public var promptModifier: AsRead<ModifierKey>?
+    public var stripTracking: AsRead<Bool>?
+    /// `rules` that is not a list. One entry that cannot be read goes to `Config.unreadRules`.
+    public var rules: AsRead<[Rule]>?
+    public var pickerOrder: AsRead<[String]>?
+    /// `pickerOverrides` that is not an object.
+    public var pickerOverrides: AsRead<[String: Bool]>?
+    /// Entries of `pickerOverrides` that are not true or false, by key. Each is written back
+    /// until `pickerOverrides` has an entry for the same target (`TargetKey.same`).
+    public var pickerOverrideEntries: [String: JSONValue] = [:]
+    /// `handoffs` that is not an object.
+    public var handoffs: AsRead<[String: Bool]>?
+    /// Entries of `handoffs` that are not true or false, by key. Each is written back until
+    /// `handoffs` has an entry with that key.
+    public var handoffEntries: [String: JSONValue] = [:]
+
+    public init() {}
 }
 
 /// An entry of `rules` that could not be read, kept so that saving writes it back.
@@ -250,6 +293,42 @@ private struct ActionOnDisk: Encodable {
         } else {
             try action.encode(to: encoder)
         }
+    }
+}
+
+/// A setting as a save writes it: what the file had, while the setting is still the value that
+/// was read as, and otherwise the setting.
+private struct SettingOnDisk<Value: Encodable & Hashable & Sendable>: Encodable {
+    let value: Value
+    let asRead: AsRead<Value>?
+
+    func encode(to encoder: Encoder) throws {
+        if let asRead, asRead.value == value {
+            try asRead.json.encode(to: encoder)
+        } else {
+            try value.encode(to: encoder)
+        }
+    }
+}
+
+/// `pickerOverrides` or `handoffs` as a save writes it: the switches, with each entry that was
+/// not true or false put back unless the switches now have one for `sameKey` as it.
+private struct SwitchesOnDisk: Encodable {
+    let switches: [String: Bool]
+    let asRead: AsRead<[String: Bool]>?
+    let unreadEntries: [String: JSONValue]
+    let sameKey: (String, String) -> Bool
+
+    func encode(to encoder: Encoder) throws {
+        if let asRead, asRead.value == switches {
+            try asRead.json.encode(to: encoder)
+            return
+        }
+        var entries = switches.mapValues(JSONValue.bool)
+        for (key, json) in unreadEntries where !switches.keys.contains(where: { sameKey($0, key) }) {
+            entries[key] = json
+        }
+        try entries.encode(to: encoder)
     }
 }
 
@@ -290,6 +369,8 @@ public struct Config: Codable, Equatable, Sendable {
     public var unreadRules: [UnreadRule] = []
     /// `defaultAction` as the file had it, when this build did not understand all of it.
     public var defaultActionAsRead: ActionAsRead?
+    /// The other settings as the file had them, where this build could not read them.
+    public var unreadSettings = UnreadSettings()
 
     public init() {}
 
@@ -300,39 +381,57 @@ public struct Config: Codable, Equatable, Sendable {
     /// Reads as much as it can. Only data that is not a JSON object throws. A value that cannot
     /// be read costs that one setting, which takes its default, or that one rule, which is set
     /// aside in `unreadRules`. Either is noted in the `ConfigProblems` the decoder carries, if
-    /// any: use `Config.load(from:)` to see them.
+    /// any: use `Config.load(from:)` to see them. What the file had for the setting is kept
+    /// (`unreadSettings`, `defaultActionAsRead`) and written back by a save.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let problems = decoder.userInfo[ConfigProblems.userInfoKey] as? ConfigProblems
 
-        func read<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+        /// The setting, and what the file had for it when that could not be read.
+        func read<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> (value: T, unread: JSONValue?) {
             do {
-                return try c.decodeIfPresent(T.self, forKey: key) ?? fallback
+                return (try c.decodeIfPresent(T.self, forKey: key) ?? fallback, nil)
             } catch {
                 problems?.add(
                     "\"\(key.stringValue)\" could not be read and was left at its default "
                         + "(\(describe(error, outerPath: 1))).")
-                return fallback
+                return (fallback, try? c.decode(JSONValue.self, forKey: key))
             }
         }
-        func readSwitches(_ key: CodingKeys) -> [String: Bool] {
+        func asRead<T>(_ setting: (value: T, unread: JSONValue?)) -> AsRead<T>? {
+            setting.unread.map { AsRead(value: setting.value, json: $0) }
+        }
+        /// The entries that are true or false, the ones that are not, and the whole value when
+        /// it is not an object.
+        func readSwitches(
+            _ key: CodingKeys
+        ) -> (switches: [String: Bool], unreadEntries: [String: JSONValue], asRead: AsRead<[String: Bool]>?) {
+            let all = read(key, [String: JSONValue]())
             var switches: [String: Bool] = [:]
-            for (name, value) in read(key, [String: JSONValue]()) {
+            var unreadEntries: [String: JSONValue] = [:]
+            for (name, value) in all.value {
                 if case .bool(let on) = value {
                     switches[name] = on
                 } else {
+                    unreadEntries[name] = value
                     problems?.add("\"\(key.stringValue)\" entry \"\(name)\" is not true or false and was ignored.")
                 }
             }
-            return switches
+            return (switches, unreadEntries, all.unread.map { AsRead(value: [:], json: $0) })
         }
 
-        defaultAction = read(.defaultAction, .prompt)
+        defaultAction = read(.defaultAction, .prompt).value
         defaultActionAsRead = ActionAsRead(
             defaultAction, from: try? c.decodeIfPresent(JSONValue.self, forKey: .defaultAction))
-        promptModifier = read(.promptModifier, .function)
-        stripTracking = read(.stripTracking, true)
-        for (index, entry) in read(.rules, [Lenient<Rule>]()).enumerated() {
+        let modifier = read(.promptModifier, ModifierKey.function)
+        promptModifier = modifier.value
+        unreadSettings.promptModifier = asRead(modifier)
+        let strip = read(.stripTracking, true)
+        stripTracking = strip.value
+        unreadSettings.stripTracking = asRead(strip)
+        let entries = read(.rules, [Lenient<Rule>]())
+        unreadSettings.rules = entries.unread.map { AsRead(value: [], json: $0) }
+        for (index, entry) in entries.value.enumerated() {
             switch entry.result {
             case .success(let rule): rules.append(rule)
             case .failure(let error):
@@ -341,9 +440,17 @@ public struct Config: Codable, Equatable, Sendable {
                     "Rule \(index + 1) could not be read and was skipped (\(describe(error, outerPath: 2))).")
             }
         }
-        pickerOverrides = readSwitches(.pickerOverrides)
-        pickerOrder = read(.pickerOrder, [])
-        handoffs = readSwitches(.handoffs)
+        let overrides = readSwitches(.pickerOverrides)
+        pickerOverrides = overrides.switches
+        unreadSettings.pickerOverrideEntries = overrides.unreadEntries
+        unreadSettings.pickerOverrides = overrides.asRead
+        let order = read(.pickerOrder, [String]())
+        pickerOrder = order.value
+        unreadSettings.pickerOrder = asRead(order)
+        let handed = readSwitches(.handoffs)
+        handoffs = handed.switches
+        unreadSettings.handoffEntries = handed.unreadEntries
+        unreadSettings.handoffs = handed.asRead
 
         unknownKeys = readUnknownKeys(in: decoder, besides: CodingKeys.self)
     }
@@ -372,12 +479,24 @@ public struct Config: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(ActionOnDisk(action: defaultAction, asRead: defaultActionAsRead), forKey: .defaultAction)
-        try c.encode(promptModifier, forKey: .promptModifier)
-        try c.encode(stripTracking, forKey: .stripTracking)
-        try c.encode(rulesForSaving, forKey: .rules)
-        try c.encode(pickerOverrides, forKey: .pickerOverrides)
-        try c.encode(pickerOrder, forKey: .pickerOrder)
-        try c.encode(handoffs, forKey: .handoffs)
+        let unread = unreadSettings
+        try c.encode(SettingOnDisk(value: promptModifier, asRead: unread.promptModifier), forKey: .promptModifier)
+        try c.encode(SettingOnDisk(value: stripTracking, asRead: unread.stripTracking), forKey: .stripTracking)
+        if let asRead = unread.rules, asRead.value == rules, unreadRules.isEmpty {
+            try c.encode(asRead.json, forKey: .rules)
+        } else {
+            try c.encode(rulesForSaving, forKey: .rules)
+        }
+        try c.encode(
+            SwitchesOnDisk(
+                switches: pickerOverrides, asRead: unread.pickerOverrides,
+                unreadEntries: unread.pickerOverrideEntries, sameKey: TargetKey.same),
+            forKey: .pickerOverrides)
+        try c.encode(SettingOnDisk(value: pickerOrder, asRead: unread.pickerOrder), forKey: .pickerOrder)
+        try c.encode(
+            SwitchesOnDisk(
+                switches: handoffs, asRead: unread.handoffs, unreadEntries: unread.handoffEntries, sameKey: ==),
+            forKey: .handoffs)
         try writeUnknownKeys(unknownKeys, besides: CodingKeys.self, to: encoder)
     }
 }
