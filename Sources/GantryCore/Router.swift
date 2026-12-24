@@ -18,8 +18,7 @@ public enum Matcher {
         case .wildcard:
             return wildcardMatches(value, url: url)
         case .regex:
-            guard let re = try? NSRegularExpression(pattern: value, options: [.caseInsensitive]) else { return false }
-            return re.firstMatch(in: full, range: NSRange(full.startIndex..., in: full)) != nil
+            return RegexSearch.matches(value, in: full)
         }
     }
 
@@ -65,10 +64,7 @@ public enum Matcher {
         let body = pattern.components(separatedBy: "*")
             .map(NSRegularExpression.escapedPattern(for:))
             .joined(separator: ".*")
-        guard let re = try? NSRegularExpression(pattern: "^" + body + "$", options: [.caseInsensitive]) else {
-            return false
-        }
-        return re.firstMatch(in: subject, range: NSRange(subject.startIndex..., in: subject)) != nil
+        return RegexSearch.matches("^" + body + "$", in: subject)
     }
 }
 

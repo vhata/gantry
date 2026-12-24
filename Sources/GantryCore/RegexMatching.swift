@@ -1,0 +1,96 @@
+import Foundation
+
+/// Compiled regular expressions, keyed by pattern text, so a rule is compiled once rather than
+/// for every link. Patterns that do not compile are remembered too. Safe to use from any thread.
+final class RegexCache: @unchecked Sendable {
+    static let shared = RegexCache()
+
+    /// Settings can be edited for as long as the app runs, so the cache is emptied when it
+    /// reaches this many patterns instead of growing without end.
+    let capacity: Int
+    private let lock = NSLock()
+    private var compiled: [String: NSRegularExpression?] = [:]
+    private var compilations = 0
+
+    init(capacity: Int = 256) {
+        self.capacity = max(1, capacity)
+    }
+
+    /// The case-insensitive expression for `pattern`, or nil if it is not a valid regex.
+    func expression(for pattern: String) -> NSRegularExpression? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let known = compiled[pattern] { return known }
+        if compiled.count >= capacity { compiled.removeAll(keepingCapacity: true) }
+        let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+        compilations += 1
+        compiled[pattern] = .some(expression)
+        return expression
+    }
+
+    /// How many times a pattern has been compiled, valid or not.
+    var compilationCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return compilations
+    }
+}
+
+enum RegexOutcome: Equatable, Sendable {
+    case matched
+    case noMatch
+    /// The pattern is not a valid regular expression.
+    case invalid
+    /// The search was abandoned because it ran past its time budget.
+    case overBudget
+}
+
+enum RegexSearch {
+    /// The longest one pattern may spend on one link. Ordinary patterns finish in well under a
+    /// millisecond; only a pattern that backtracks catastrophically gets anywhere near this.
+    static let defaultBudget: TimeInterval = 0.05
+
+    /// Searches `text` for `pattern`, case-insensitively, giving up after `budget` seconds.
+    ///
+    /// `NSRegularExpression` has no timeout of its own. With `.reportProgress` it calls the block
+    /// at intervals during a long search, and setting `stop` there abandons the search, so the
+    /// budget needs no second thread.
+    static func search(
+        _ pattern: String,
+        in text: String,
+        budget: TimeInterval = defaultBudget,
+        cache: RegexCache = .shared
+    ) -> RegexOutcome {
+        guard let expression = cache.expression(for: pattern) else { return .invalid }
+        let deadline = ProcessInfo.processInfo.systemUptime + budget
+        var outcome = RegexOutcome.noMatch
+        let range = NSRange(text.startIndex..., in: text)
+        expression.enumerateMatches(in: text, options: [.reportProgress], range: range) { result, _, stop in
+            if result != nil {
+                outcome = .matched
+                stop.pointee = true
+            } else if ProcessInfo.processInfo.systemUptime >= deadline {
+                outcome = .overBudget
+                stop.pointee = true
+            }
+        }
+        return outcome
+    }
+
+    /// The yes-or-no answer rules need. A pattern that runs out of budget does not match, and
+    /// says so in the log so the rule does not fail without a trace.
+    static func matches(_ pattern: String, in text: String) -> Bool {
+        switch search(pattern, in: text) {
+        case .matched:
+            return true
+        case .noMatch, .invalid:
+            return false
+        case .overBudget:
+            let milliseconds = Int(defaultBudget * 1000)
+            NSLog(
+                "Gantry: regex %@ took longer than %d ms on a link and was treated as not matching", pattern,
+                milliseconds)
+            return false
+        }
+    }
+}
