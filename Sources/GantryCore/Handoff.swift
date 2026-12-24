@@ -201,10 +201,17 @@ extension Router {
     /// handoff is switched on, and the link did not come from the app it would be handed to.
     /// The caller checks that the app is installed and otherwise carries on with `resolve`.
     public static func handoff(url: URL, sourceApp: String?, forcePrompt: Bool = false, config: Config) -> Handoff? {
-        guard !forcePrompt,
-            !config.rules.contains(where: { Matcher.matches($0, url: url, sourceApp: sourceApp) }),
-            let handoff = HandoffRewriter.handoff(for: url), config.isHandoffEnabled(handoff.app)
-        else { return nil }
+        guard !forcePrompt, firstMatchingRule(url: url, sourceApp: sourceApp, config: config) == nil else {
+            return nil
+        }
+        return handoffWhenNoRuleMatches(url: url, sourceApp: sourceApp, config: config)
+    }
+
+    /// What `handoff` answers when the picker is not forced and no rule matches the link.
+    static func handoffWhenNoRuleMatches(url: URL, sourceApp: String?, config: Config) -> Handoff? {
+        guard let handoff = HandoffRewriter.handoff(for: url), config.isHandoffEnabled(handoff.app) else {
+            return nil
+        }
         // An app that sends out one of its own links wants a browser; sending it back would loop.
         if let sourceApp, BundleID.contains(sourceApp, in: handoff.app.bundleIDs) { return nil }
         return handoff

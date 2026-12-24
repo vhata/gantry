@@ -36,6 +36,43 @@ final class RegexCache: @unchecked Sendable {
     }
 }
 
+/// The patterns that have run out of their time budget since launch, so that each is reported in
+/// the log once and not once for every link that reaches its rule. Safe to use from any thread.
+final class SlowPatterns: @unchecked Sendable {
+    static let shared = SlowPatterns()
+
+    /// Settings can be edited for as long as the app runs, so the record is emptied when it
+    /// reaches this many patterns instead of growing without end. A pattern that is still slow
+    /// after that is reported once more.
+    let capacity: Int
+    private let lock = NSLock()
+    private var timesOver: [String: Int] = [:]
+
+    init(capacity: Int = 256) {
+        self.capacity = max(1, capacity)
+    }
+
+    /// Notes that `pattern` ran out of time, and says whether this is the first time it has.
+    func noteOverBudget(_ pattern: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let times = timesOver[pattern] {
+            timesOver[pattern] = times + 1
+            return false
+        }
+        if timesOver.count >= capacity { timesOver.removeAll(keepingCapacity: true) }
+        timesOver[pattern] = 1
+        return true
+    }
+
+    /// How many searches for `pattern` have run out of time.
+    func timesOverBudget(_ pattern: String) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return timesOver[pattern] ?? 0
+    }
+}
+
 enum RegexOutcome: Equatable, Sendable {
     case matched
     case noMatch
@@ -79,16 +116,23 @@ enum RegexSearch {
 
     /// The yes-or-no answer rules need. A pattern that runs out of budget does not match, and
     /// says so in the log so the rule does not fail without a trace.
-    static func matches(_ pattern: String, in text: String) -> Bool {
+    ///
+    /// Only the log line is limited to once per launch (`slow`). The search itself is made again
+    /// for every link, though it costs the whole budget each time it fails: a pattern that is
+    /// slow on one link is usually quick on the links it was written for, and skipping it would
+    /// stop the rule matching those.
+    static func matches(_ pattern: String, in text: String, slow: SlowPatterns = .shared) -> Bool {
         switch search(pattern, in: text) {
         case .matched:
             return true
         case .noMatch, .invalid:
             return false
         case .overBudget:
+            guard slow.noteOverBudget(pattern) else { return false }
             let milliseconds = Int(defaultBudget * 1000)
             CoreLog.write(
-                "regex \(pattern) took longer than \(milliseconds) ms on a link and was treated as not matching")
+                "regex \(pattern) took longer than \(milliseconds) ms on a link and was treated as not matching;"
+                    + " this is logged once for each pattern until Gantry is restarted")
             return false
         }
     }

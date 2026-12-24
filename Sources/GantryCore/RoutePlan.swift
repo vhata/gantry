@@ -24,14 +24,26 @@ extension Router {
     ///    `utm_source=newsletter` matches nothing while stripping is on.
     /// 3. A handoff is offered under the conditions of `Router.handoff`.
     /// 4. `Router.resolve` decides the rest.
+    ///
+    /// Steps 3 and 4 both turn on which rule matches. The rules are walked once here and the
+    /// answer given to both; calling `handoff` and `resolve` would walk them twice, which made a
+    /// regex rule that ran out of time spend its budget, and write its log line, twice for one
+    /// link.
     public static func plan(
         for incoming: URL, sourceApp: String?, forcePrompt: Bool = false, config: Config
     ) -> RoutePlan {
         let url = config.stripTracking ? URLCleaner.clean(incoming) : incoming
+        let removedTracking = url != incoming
+        if forcePrompt {
+            return RoutePlan(
+                url: url, removedTracking: removedTracking, handoff: nil,
+                resolution: Resolution(action: .prompt, rule: nil))
+        }
+        let matched = firstMatchingRule(url: url, sourceApp: sourceApp, config: config)
         return RoutePlan(
             url: url,
-            removedTracking: url != incoming,
-            handoff: handoff(url: url, sourceApp: sourceApp, forcePrompt: forcePrompt, config: config),
-            resolution: resolve(url: url, sourceApp: sourceApp, forcePrompt: forcePrompt, config: config))
+            removedTracking: removedTracking,
+            handoff: matched == nil ? handoffWhenNoRuleMatches(url: url, sourceApp: sourceApp, config: config) : nil,
+            resolution: resolution(matched: matched, config: config))
     }
 }

@@ -138,3 +138,43 @@ private let newsletterRule = Rule(
         }
     }
 }
+
+/// A regex that backtracks catastrophically on a host with no dots, with a domain of the test's
+/// own so that the count of its slow searches belongs to that test alone.
+private func slowPattern(_ domain: String) -> String {
+    #"^https://(\w+\.?)+\."# + domain + #"\.example\.com/"#
+}
+
+private let slowLink = u("https://" + String(repeating: "a", count: 65) + "/path?token=secret")
+
+/// `plan` used to ask `handoff` and then `resolve`, and each walked the rules, so a regex rule
+/// that ran out of time did so twice for one link.
+@Test func aPlanTriesEachRuleOnceForALink() {
+    let pattern = slowPattern("plan-once")
+    var config = Config()
+    config.defaultAction = .prompt
+    config.stripTracking = true
+    config.rules = [Rule(patterns: [URLPattern(kind: .regex, value: pattern)], action: .prompt)]
+    let plan = Router.plan(for: slowLink, sourceApp: nil, config: config)
+    #expect(plan.resolution == Resolution(action: .prompt, rule: nil))
+    #expect(SlowPatterns.shared.timesOverBudget(pattern) == 1)
+}
+
+@Test func aPlanTriesEachRuleOnceWhenTrackingParametersAreRemoved() {
+    let pattern = slowPattern("plan-cleaned")
+    let rule = Rule(patterns: [URLPattern(kind: .regex, value: pattern)], action: .open(work))
+    let link = u(slowLink.absoluteString + "&utm_source=newsletter")
+    let plan = Router.plan(for: link, sourceApp: nil, config: config(stripTracking: true, rules: [rule]))
+    #expect(plan.removedTracking)
+    #expect(SlowPatterns.shared.timesOverBudget(pattern) == 1)
+}
+
+@Test func aForcedPickerTriesNoRules() {
+    let pattern = slowPattern("plan-forced")
+    let rule = Rule(patterns: [URLPattern(kind: .regex, value: pattern)], action: .open(work))
+    let plan = Router.plan(
+        for: slowLink, sourceApp: nil, forcePrompt: true, config: config(stripTracking: false, rules: [rule]))
+    #expect(plan.resolution == Resolution(action: .prompt, rule: nil))
+    #expect(plan.handoff == nil)
+    #expect(SlowPatterns.shared.timesOverBudget(pattern) == 0)
+}

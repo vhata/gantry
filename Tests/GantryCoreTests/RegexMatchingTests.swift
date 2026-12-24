@@ -91,3 +91,23 @@ private let slowURL = "https://" + String(repeating: "a", count: 40) + "/path"
     }
     #expect(cache.compilationCount == 10)
 }
+
+@Test func slowPatternsAreCountedAndOnlyTheFirstTimeIsNew() {
+    let slow = SlowPatterns()
+    #expect(slow.timesOverBudget("a") == 0)
+    #expect(slow.noteOverBudget("a"))
+    #expect(!slow.noteOverBudget("a"))
+    #expect(slow.noteOverBudget("b"))
+    #expect(slow.timesOverBudget("a") == 2)
+    #expect(slow.timesOverBudget("b") == 1)
+}
+
+@Test func theRecordOfSlowPatternsStartsAgainWhenFull() {
+    let slow = SlowPatterns(capacity: 2)
+    #expect(slow.noteOverBudget("a"))
+    #expect(slow.noteOverBudget("b"))
+    #expect(slow.noteOverBudget("c"))
+    // "a" was dropped with the rest, so it is new again; "c" is still known.
+    #expect(!slow.noteOverBudget("c"))
+    #expect(slow.noteOverBudget("a"))
+}

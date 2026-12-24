@@ -121,7 +121,8 @@ Every kind ignores case. The details, for when a rule does not do what you expec
 
 A regex gets 50 ms per link. One that takes longer (usually nested repetition such as
 `(\w+\.?)+`) is treated as not matching for that link, and the app writes a line to the system
-log naming the pattern.
+log naming the pattern. The line is written once for each pattern until Gantry is restarted,
+however many links the pattern is slow on.
 
 Targets can be any installed browser, a specific profile of a Chromium-family browser
 (Chrome, Vivaldi, Brave, Edge, Chromium), any other app via **Other App…**, "Ask me", or
