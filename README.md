@@ -123,6 +123,13 @@ Every kind ignores case. The details, for when a rule does not do what you expec
   pattern's host does not take in that `%` (the two exceptions above still apply). The
   accented letters of a name written that way (`b%C3%BCcher.de`) and the zone of an IPv6
   address (`[fe80::1%25en0]`) are left alone.
+- **Brackets in the host** are for IPv6 addresses (`http://[::1]:8080/`), which match as
+  before: a **Domain** pattern `[::1]` or `::1`, a **Wildcard** pattern `fe80::*` or
+  `[fe80::*]/*`. Anything else in brackets is not a link to a site: `http://[example.com]/`
+  matches no **Domain** pattern, and a `*` in a **Wildcard** pattern's host does not take in a
+  `[` or `]`, so `*.example.com` and `*.example.com/*` do not match `http://[a.example.com]/`
+  (the two exceptions above still apply). A **Wildcard** pattern that writes the brackets
+  itself (`[*.example.com]`) does match it.
 - **URL starts with** and **Wildcard** patterns with a path are tried against the link as it
   arrived and against tidier spellings of it: without a user name, without the port, without
   the host's trailing dot, and with the `/` that a bare `https://example.com` leaves out. So

@@ -52,8 +52,9 @@ public enum HandoffRewriter {
     public static func handoff(for url: URL) -> Handoff? {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
             url.user == nil, url.port == nil,
-            // `url.host` is decoded: "disc%6Frd.com" would read as discord.com.
-            !URLText(url.absoluteString).hostHoldsEscape,
+            // `url.host` is decoded and has its brackets removed: "disc%6Frd.com" and
+            // "[discord.com]" would both read as discord.com.
+            !URLText(url.absoluteString).hostNamesNoSite,
             var host = url.host?.lowercased(),
             let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }

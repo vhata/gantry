@@ -111,11 +111,26 @@ and include its ID in the commit message.
   instead. The README has the `log show` command that lists them.
 - `URL.host` is percent-decoded and has an IPv6 address's brackets removed:
   for `https://evil.net%2F.example.com/` it is `evil.net/.example.com`, while
-  `absoluteString` keeps the `%2F`. Never decide which site a link is on from
-  `url.host` alone; ask `URLText(url.absoluteString).hostHoldsEscape` first, as
+  `absoluteString` keeps the `%2F`. The brackets come off whatever is in them:
+  `URL(string:)` accepts `http://[example.com]/`, `[127.0.0.1]`, `[]` and
+  `[v1.fe80::a+en1]`, and gives `example.com` as the first one's host. Never
+  decide which site a link is on from `url.host` alone; ask
+  `URLText(url.absoluteString).hostNamesNoSite` first, as
   `Matcher.domainMatches`, `Matcher.wildcardMatches` and `HandoffRewriter` do.
-  It lets through percent-encoded UTF-8 letters (`b%C3%BCcher.de`) and an IPv6
-  zone (`[fe80::1%25en0]`). Seen on macOS 27 only; macOS 13 is unchecked.
+  It is `hostHoldsEscape`, which lets through percent-encoded UTF-8 letters
+  (`b%C3%BCcher.de`) and an IPv6 zone (`[fe80::1%25en0]`), or
+  `hostMisusesBrackets`, which lets through only an IPv6 address in brackets.
+  Both read the link's text, because parsing differs between macOS versions.
+  Seen on macOS 27 only; macOS 13 is unchecked.
+- `URL(string:)` percent-encodes a `%` inside brackets unless it starts `%25`:
+  `http://[b%C3%BCcher.de]/` comes back as `http://[b%25C3%25BCcher.de]/`, and
+  `[fe80::1%en0]` as `[fe80::1%25en0]`. Text with a bracket that is unbalanced
+  or not at both ends of the host (`[example.com`, `[::1].example.com`,
+  `[example.com]evil.net`) makes no URL at all on macOS 27.
+- A function with a defaulted parameter is no longer usable as a plain
+  function reference (`url.host.map(URLText.canonicalHost)` stops compiling),
+  and the pinned copies of old matchers in the tests use such references. Add
+  a second function instead of a parameter.
 - LaunchServices looks a bundle identifier up without regard to case, so
   `NET.VHATA.GANTRY` in a hand-edited config launches us. Compare identifiers
   with `BundleID` and `Target.key`s with `TargetKey` (GantryCore), never `==`
