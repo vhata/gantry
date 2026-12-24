@@ -293,12 +293,6 @@ public struct Config: Codable, Equatable, Sendable {
 
     public init() {}
 
-    /// Bundle IDs of apps switched on in `pickerOverrides`, which are listed even if they do not
-    /// look like browsers. Keys with no bundle ID in them are ignored.
-    public var handAddedBundleIDs: Set<String> {
-        Set(pickerOverrides.filter(\.value).keys.compactMap(Target.bundleID(ofKey:)))
-    }
-
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case defaultAction, promptModifier, stripTracking, rules, pickerOverrides, pickerOrder, handoffs
     }
@@ -533,7 +527,7 @@ private func derivedID(for decoder: Decoder) -> UUID {
 
 /// FNV-1a, twice over with different starting values, for 128 bits that are the same on every
 /// run. `Hasher` is seeded per process, so it cannot be used for this.
-private struct StableHash {
+struct StableHash {
     private var low: UInt64 = 0xcbf2_9ce4_8422_2325
     private var high: UInt64 = 0x6c62_272e_07bb_0142
 

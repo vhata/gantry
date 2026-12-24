@@ -63,7 +63,8 @@ final class AppState: ObservableObject {
     }
 
     /// The settings as read from the file, made safe to edit: Settings finds rules by id, so
-    /// rules that share one get new ids here. The file keeps its ids until the next save.
+    /// rules that share one get new ids here. They are the same ids on every read of the same
+    /// file, so a reload does not look like a change. The file keeps its ids until the next save.
     private static func taken(from loaded: Config) -> Config {
         var config = loaded
         config.rules = UniqueIDs.rules(loaded.rules)
