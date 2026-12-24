@@ -140,6 +140,9 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
   `enabled` may be left out. If part of the file cannot be read, Gantry says which part, skips
   that rule or setting, loads the rest, and keeps a copy of the file as
   `config.unreadable.json` beside it.
+- A page continued from another device with Handoff is meant to be routed like a link that
+  no app sent, so rules that list source apps do not apply to it. This has not yet been tried
+  with a second device.
 - Opening Gantry again while it's running shows Settings.
 
 ## Development
