@@ -52,26 +52,20 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-30 Saving replaces a setting whose value this build cannot read
+### GAN-36 Problem sentences say "skipped" and "ignored" for what is kept
 
-Left over from GAN-22, which made a save keep unknown keys, unknown action
-types and rules that could not be read.
-- A top-level setting with a value this build cannot read (`promptModifier`
-  with a key it does not know, `pickerOrder` or `rules` that is not a list, a
-  `defaultAction` of type `open` without a `bundleID`) loads as its default,
-  and the next save writes the default over it.
-- An entry of `pickerOverrides` or `handoffs` that is not true or false is
-  ignored, and the next save writes the file without it.
-- The problem sentences in `Config.init(from:)` say a rule "was skipped";
-  they could say it was kept. The alert built from them
-  (`partlyReadNotice` in `Sources/Gantry/AppState.swift`) has to change with
-  this entry, since it says a setting that could not be read is replaced.
-Start: `read` and `readSwitches` in `Config.init(from:)` in
-`Sources/GantryCore/Models.swift`. `ActionAsRead` shows the shape: keep the
-JSON beside the value it was read as, and write the JSON back for as long as
-the setting still has that value.
-Done: loading and saving a file whose settings a newer build wrote leaves
-their values as they were, with tests, and the alert says what is kept.
+A rule, setting or switch entry in `config.json` that cannot be read now
+stays in the file through a save. The sentences `Config.init(from:)` reports
+still say a rule "was skipped" and a `pickerOverrides` or `handoffs` entry
+"was ignored", which reads as if it were dropped. The alert that lists them
+(`partlyReadNotice` in `Sources/Gantry/AppState.swift`) ends by saying what
+is kept, so this is wording only.
+Start: the `problems?.add` calls in `Config.init(from:)` in
+`Sources/GantryCore/Models.swift`. `problemsReadAsSentences` in
+`Tests/GantryCoreTests/ConfigDecodingTests.swift` pins the present wording,
+so changing it means changing that test's expectation on purpose.
+Done: each sentence says the rule or entry was not used and stays in the
+file, and the test expects the new wording.
 
 ### GAN-31 The release has never been run on an Intel Mac
 

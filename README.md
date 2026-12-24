@@ -208,8 +208,11 @@ a new app, so click **Make Default…** again, then quit and delete the old
   patterns and actions. An action of a `type` it does not know asks which browser to use, and
   is written back as it was until you choose another action for that rule. A rule it cannot
   read is not used and not listed in Settings, but stays in the file, straight after the
-  nearest rule above it that is still there, or first if none is left. If saving fails,
-  Gantry says so.
+  nearest rule above it that is still there, or first if none is left. A setting whose value
+  it cannot read (a `promptModifier` key it does not know, say) uses its default and is
+  written back as it was until you change that setting in Gantry. The same goes for a single
+  entry of `pickerOverrides` or `handoffs` that is not `true` or `false`: it counts as absent
+  and stays in the file until you switch that app. If saving fails, Gantry says so.
 - A page continued from another device with Handoff is meant to be routed like a link that
   no app sent, so rules that list source apps do not apply to it. This has not yet been tried
   with a second device.

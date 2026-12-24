@@ -213,7 +213,7 @@ final class AppState: ObservableObject {
             lines.joined(separator: "\n")
                 + "\n\nEverything else was loaded. Fix the file and it is picked up straight away. "
                 + "A rule that could not be read stays in the file as it is. A setting that could not "
-                + "be read is replaced by its default the next time Settings saves."
+                + "be read uses its default, and stays in the file as it is until you change it in Gantry."
                 + copySentence(copyKept)
         )
     }

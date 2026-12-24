@@ -24,11 +24,19 @@ and include its ID in the commit message.
   rename or repurpose one.
 - A save must write back what a load did not understand, because the file may
   come from a newer build: unknown keys (`Config.unknownKeys`, `RuleExtras`),
-  actions of an unknown `type` (`ActionAsRead`) and rules that could not be
-  read (`Config.unreadRules`, put back in place by `Config.rulesForSaving`).
+  actions of an unknown `type` (`ActionAsRead`), rules that could not be
+  read (`Config.unreadRules`, put back in place by `Config.rulesForSaving`)
+  and settings whose value could not be read (`Config.unreadSettings`, and
+  `Config.defaultActionAsRead` for `defaultAction`).
   All of it counts in `==`, so that an outside edit to it is taken up and not
   overwritten. A file this build understands in full must still save
   byte for byte as before; `ConfigRoundTripTests` pins both.
+- A setting that could not be read is kept as the file's JSON beside the
+  default it loaded as (`AsRead`), and the JSON is written while the setting
+  still equals that default. Nothing clears it when the setting changes, so
+  a setting changed and then put back to its default is written as the
+  file's JSON again. A new top-level setting needs the same treatment: read
+  it with `read` in `Config.init(from:)` and write it with `SettingOnDisk`.
 - The app replaces rules and patterns wholesale (the rule editor rebuilds each
   pattern from its id, kind and value), so carried-over data that hangs off a
   pattern is kept by the rule, keyed by pattern id, where a rebuild cannot
