@@ -54,6 +54,21 @@ agent=$(read_plist :LSUIElement)
 exe=$(read_plist :CFBundleExecutable)
 [ -x "$APP/Contents/MacOS/$exe" ] || fail "executable '$exe' is missing from the bundle"
 
+# The app is published as one download for every Mac, so the executable has to
+# hold a slice for Apple silicon and one for Intel, and each slice has to start
+# on the oldest macOS the Info.plist promises.
+min_os=$(read_plist :LSMinimumSystemVersion)
+for arch in arm64 x86_64; do
+  if ! lipo "$APP/Contents/MacOS/$exe" -verify_arch "$arch" 2>/dev/null; then
+    fail "executable '$exe' has no $arch slice (it holds: $(lipo -archs "$APP/Contents/MacOS/$exe" 2>/dev/null))"
+    continue
+  fi
+  slice_os=$(otool -arch "$arch" -l "$APP/Contents/MacOS/$exe" |
+    awk '/LC_BUILD_VERSION/ { found = 1 } found && $1 == "minos" { print $2; exit }')
+  [ "$slice_os" = "$min_os" ] ||
+    fail "the $arch slice needs macOS '$slice_os', but LSMinimumSystemVersion is '$min_os'"
+done
+
 icon=$(read_plist :CFBundleIconFile)
 [ -f "$APP/Contents/Resources/$icon.icns" ] || fail "icon '$icon.icns' is missing from the bundle"
 

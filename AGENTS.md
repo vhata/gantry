@@ -123,9 +123,12 @@ the first failing step and names it:
    minimum number of tests that must run
 5. the install script, tried against scratch directories
    (`scripts/test-install.sh`)
-6. the release app bundle, with warnings treated as errors
+6. the release app bundle, built once for arm64 and once for x86_64 and
+   joined, with warnings treated as errors in both
 7. the bundle's contents: identifier, URL schemes, the HTML document type and
-   its viewer role, `LSUIElement`, executable, icon and signature
+   its viewer role, `LSUIElement`, executable, an arm64 and an x86_64 slice
+   that each start on the macOS in `LSMinimumSystemVersion`, icon and
+   signature
 
 CI runs this same script on every pull request and every push to `main`
 ([workflow](.github/workflows/ci.yml)), so a red CI run should never be news.
@@ -148,6 +151,18 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   `GANTRY_WARNINGS_AS_ERRORS=1` for `build-app.sh`. A plain
   `scripts/build-app.sh` or `install` still builds with warnings, so a new
   toolchain's deprecation warning cannot stop the owner installing a fix.
+- `build-app.sh` makes the universal executable by running
+  `swift build -c release --arch <arch>` twice and joining the results with
+  `lipo`; they land in `.build/<arch>-apple-macosx/release/`. Naming both
+  architectures in one `swift build` is quicker but hands the build to
+  `xcbuild`, which is part of Xcode: with only the Command Line Tools it
+  fails with "xcbuild executable ... does not exist". Building from source
+  must keep working without Xcode, so do not switch to it.
+- The x86_64 slice is checked but never run. `swift test --arch x86_64`
+  builds the tests and then cannot load them, even under Rosetta, because
+  SwiftPM's test helper stays arm64. Launching the app under `arch -x86_64`
+  would put its windows on the owner's screen. Say so in validation rather
+  than claiming the Intel half was exercised.
 - Formatting is whatever `swift-format` produces with the settings in
   `.swift-format`. Do not hand-align code or argue with it; change the
   configuration in its own commit if the style should change. The formatter
@@ -194,7 +209,7 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   nowhere else. Raise it, and `CFBundleVersion` with it, in the change that
   precedes a release.
 - `./scripts/package.sh` builds the app and writes
-  `build/Gantry-<version>-<arch>.zip`, then unpacks that zip and checks the
+  `build/Gantry-<version>-universal.zip`, then unpacks that zip and checks the
   copy inside: same contents as `build/Gantry.app`, which has passed
   `check-bundle.sh`, and a signature that verifies. It prints the path and the
   SHA-256. Run it from a clean checkout of `main`; it warns when the tree has
@@ -204,8 +219,10 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
 - Creating the tag (`v<version>`) and the GitHub release, and uploading the
   zip, are the owner's. `package.sh` publishes nothing, and an agent stops
   once the zip exists.
-- The build covers only the architecture of the Mac it ran on, and the file
-  name says which (GAN-23 would make it universal).
+- The app in the zip is universal: one executable with an arm64 and an x86_64
+  slice, the same whichever Mac packaged it. `check-bundle.sh` fails a bundle
+  that lacks either, so `package.sh` cannot produce a single-architecture
+  zip. Nobody has run the x86_64 slice on an Intel Mac yet (GAN-31).
 - A downloaded copy is quarantined and, being ad-hoc signed, is refused on
   first launch. The README's Download section gives the way round it. A zip
   made and unpacked on the same Mac is not quarantined, so that refusal cannot

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the release app and packs it as build/Gantry-<version>-<arch>.zip,
+# Builds the release app and packs it as build/Gantry-<version>-universal.zip,
 # the file to attach to a GitHub release. The version is
 # CFBundleShortVersionString in Resources/Info.plist and nowhere else.
 #

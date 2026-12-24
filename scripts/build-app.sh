@@ -1,21 +1,31 @@
 #!/bin/bash
-# Builds build/Gantry.app.  `scripts/build-app.sh install` also installs it in
-# /Applications and launches it (see scripts/install-app.sh).
+# Builds build/Gantry.app as a universal app: one executable holding an arm64
+# (Apple silicon) and an x86_64 (Intel) slice, whichever Mac it is built on.
+# `scripts/build-app.sh install` also installs it in /Applications and launches
+# it (see scripts/install-app.sh).
 # With GANTRY_WARNINGS_AS_ERRORS=1 a compiler warning fails the release build;
 # scripts/check.sh sets it, a plain build or install does not.
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 APP=build/Gantry.app
+# Each architecture is built on its own and the two executables are joined
+# with lipo. `swift build --arch arm64 --arch x86_64` would do both in one go,
+# but it hands the work to xcbuild, which ships with Xcode and not with the
+# Command Line Tools.
 flags=()
 if [ "${GANTRY_WARNINGS_AS_ERRORS:-}" = 1 ]; then
   flags=(-Xswiftc -warnings-as-errors)
 fi
-swift build -c release ${flags[@]+"${flags[@]}"}
+slices=()
+for arch in arm64 x86_64; do
+  swift build -c release --arch "$arch" ${flags[@]+"${flags[@]}"}
+  slices+=("$(swift build -c release --arch "$arch" --show-bin-path)/Gantry")
+done
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Gantry "$APP/Contents/MacOS/Gantry"
+lipo -create "${slices[@]}" -output "$APP/Contents/MacOS/Gantry"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
 # The icon is drawn by a script; regenerate only when the script changes.
