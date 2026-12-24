@@ -70,10 +70,7 @@ struct URLText: Equatable {
             let zone = host[host.index(after: percent)...].dropLast()
             let isAddress =
                 address.contains(":") && address.allSatisfy { $0.isASCII && ($0.isHexDigit || $0 == ":" || $0 == ".") }
-            let isZone =
-                !zone.isEmpty
-                && zone.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
-            if isAddress && isZone { return false }
+            if isAddress && Self.isZone(zone) { return false }
         }
         // Each run of escapes must be the UTF-8 of letters, marks and digits beyond ASCII.
         let text = Array(host.utf8)
@@ -100,12 +97,91 @@ struct URLText: Equatable {
         return false
     }
 
+    /// Whether the host is written with a bracket without being an IPv6 address in brackets
+    /// ("[example.com]", "[127.0.0.1]", "[]"). Brackets are for IPv6 addresses only, so such a
+    /// link reaches no site, but Foundation's `URL.host` takes whatever stands between them and
+    /// drops the brackets ("example.com"), so such a host must not be read as a name.
+    ///
+    /// The one bracketed host that does not count is "[", an IPv6 address, an optional zone, "]"
+    /// and nothing before or after:
+    /// - the address is groups of one to four hex digits with ":" between them, eight in all,
+    ///   or fewer with one "::" standing for the missing ones. The last two groups may be
+    ///   written as an IPv4 address ("::ffff:192.0.2.1"): four decimal numbers up to 255 with
+    ///   "." between them. No other dot is allowed, so an address cannot end in a domain
+    ///   ("[cafe::bad.example.com]" counts);
+    /// - the zone is "%" (which links carry as "%25") and letters, digits, "-" and "_", as
+    ///   `hostHoldsEscape` allows.
+    ///
+    /// Everything else counts, the "IPvFuture" form of RFC 3986 ("[v1.fe80::a+en1]") included:
+    /// nothing uses it, and its text may hold dots.
+    var hostMisusesBrackets: Bool {
+        guard host.contains(where: { $0 == "[" || $0 == "]" }) else { return false }
+        guard host.count >= 2, host.hasPrefix("["), host.hasSuffix("]") else { return true }
+        var address = host.dropFirst().dropLast()
+        if let percent = address.firstIndex(of: "%") {
+            guard Self.isZone(address[address.index(after: percent)...]) else { return true }
+            address = address[..<percent]
+        }
+        return !Self.isIPv6Address(address)
+    }
+
+    /// Whether the host is one that no name may be compared with: it holds a percent-encoded
+    /// character that no host name is written with (`hostHoldsEscape`), or brackets around
+    /// something that is not an IPv6 address (`hostMisusesBrackets`). `URL.host` gives a name
+    /// for either ("evil.net/.example.com", "example.com") that the link does not lead to, so
+    /// ask this before deciding which site a link is on.
+    var hostNamesNoSite: Bool { hostHoldsEscape || hostMisusesBrackets }
+
+    /// The zone of an IPv6 address, after its "%": letters, digits, "-" and "_". No dot, so it
+    /// cannot spell a domain. In a link the "%" is written "%25", whose "25" passes as digits.
+    private static func isZone(_ zone: Substring) -> Bool {
+        !zone.isEmpty && zone.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+    }
+
+    /// An IPv6 address as RFC 4291 writes one, without brackets or zone.
+    static func isIPv6Address(_ text: Substring) -> Bool {
+        let halves = text.components(separatedBy: "::")
+        guard halves.count <= 2 else { return false }
+        var groups = 0
+        for (half, pieces) in halves.map({ $0.split(separator: ":", omittingEmptySubsequences: false) }).enumerated() {
+            // Nothing on one side of the "::".
+            if pieces == [""], halves.count == 2 { continue }
+            for (index, piece) in pieces.enumerated() {
+                if piece.contains(".") {
+                    guard half == halves.count - 1, index == pieces.count - 1, isIPv4Address(piece) else {
+                        return false
+                    }
+                    groups += 2
+                } else {
+                    guard (1...4).contains(piece.count), piece.allSatisfy({ $0.isASCII && $0.isHexDigit }) else {
+                        return false
+                    }
+                    groups += 1
+                }
+            }
+        }
+        return halves.count == 2 ? groups <= 7 : groups == 8
+    }
+
+    /// Four decimal numbers up to 255 with "." between them.
+    private static func isIPv4Address(_ text: Substring) -> Bool {
+        let numbers = text.split(separator: ".", omittingEmptySubsequences: false)
+        return numbers.count == 4
+            && numbers.allSatisfy { (1...3).contains($0.count) && $0.allSatisfy(isDigit) && Int($0)! <= 255 }
+    }
+
     /// The host as rules compare it: lowercased, without the trailing dot of a fully qualified
     /// name and without the brackets of an IPv6 address.
     static func canonicalHost(_ host: String) -> String {
+        let s = Substring(tidiedHost(host))
+        return String(s.hasPrefix("[") && s.hasSuffix("]") ? s.dropFirst().dropLast() : s)
+    }
+
+    /// The host lowercased and without the trailing dot of a fully qualified name. Brackets
+    /// stay, for a host whose brackets hold no IPv6 address (`hostMisusesBrackets`).
+    static func tidiedHost(_ host: String) -> String {
         var s = Substring(host.lowercased())
         while s.hasSuffix(".") { s.removeLast() }
-        if s.hasPrefix("["), s.hasSuffix("]") { s = s.dropFirst().dropLast() }
         return String(s)
     }
 

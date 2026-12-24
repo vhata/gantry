@@ -34,22 +34,3 @@ it: they were written from the strings macOS 27 ships and have not been
 exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
-
-### GAN-43 A name in brackets is read as a host
-
-`URL(string: "http://[example.com]/")!.host` is `example.com`: Foundation takes
-anything between brackets as the host and `URL.host` drops the brackets, as
-does `URLText.canonicalHost`. Checked on 2026-12-23 (macOS 27.3.1): the Domain
-pattern `example.com` matches `http://[example.com]/` and
-`http://[a.example.com]/`, the Wildcard pattern `*.example.com` matches the
-second, and `HandoffRewriter` hands `https://[discord.com]/channels/1/2` to
-Discord. Brackets are for IPv6 addresses only, so no such link reaches a site.
-Not checked: what each browser does with one (expected: refuses it).
-Start: `URLText.hostHoldsEscape` in `Sources/GantryCore/URLText.swift`, which
-already tells an IPv6 address with a zone from other bracketed text, and its
-three callers (`Matcher.domainMatches`, `Matcher.wildcardMatches`,
-`HandoffRewriter.handoff`).
-Done: a bracketed host that is not an IPv6 address matches no Domain pattern
-and no host-only Wildcard pattern for a name and gets no handoff, with tests
-and a grid of the pairs that changed; `[::1]` and `[fe80::1%25en0]` match as
-before.

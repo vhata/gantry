@@ -389,6 +389,16 @@ private func label(_ pattern: URLPattern, _ link: String) -> String {
     #expect(same > 2000)
 }
 
+/// The two pairs of this grid that stopped matching later, when brackets around something that
+/// is not an IPv6 address stopped being taken off the host (`URLText.hostMisusesBrackets`). Each
+/// is a host-only pattern ending in a `*`, which had been compared with what stood inside the
+/// link's brackets as though the host began there. `BracketedHostBoundaryTests` pins that change
+/// over its own grid.
+private let lostToTheBrackets = [
+    "wildcard  evil.net*  http://[evil.net%252F.example.com]/a",
+    "wildcard  fe80::*  http://[fe80::1%25.example.com]/a",
+]
+
 /// Every pair the grid stopped matching. In each the link's host holds an escape. A Domain
 /// pattern lost the link because it had been compared with the decoded host; a Wildcard pattern
 /// lost it because a `*` of its host had to take in a "%", or because a host-only pattern had
@@ -561,6 +571,7 @@ private let expectedLost: [String] = [
     "wildcard  *evil.net  https://example.com%2F.evil.net/a",
     "wildcard  *evil.net  https://example.com%40evil.net/a",
     "wildcard  *evil.net  https://example.com%23.evil.net/a",
+    lostToTheBrackets[0],
     "wildcard  *.com  https://evil.net%2F.example.com/a",
     "wildcard  *.com  https://evil.net%2f.example.com/a",
     "wildcard  *.com  https://evil.net%5C.example.com/a",
@@ -581,6 +592,7 @@ private let expectedLost: [String] = [
     "wildcard  *.com  https://www%2Eexample.com/a",
     "wildcard  *.com  https://evil.net%EF%BC%8F.example.com/a",
     "wildcard  *.com  https://evil%E3%80%82example.com/a",
+    lostToTheBrackets[1],
     "wildcard  evil.net%2F.example.com  https://evil.net%252F.example.com/a",
     "wildcard  evil.net%2F.example.com  http://[evil.net%252F.example.com]/a",
     "wildcard  *%2F*  https://evil.net%252F.example.com/a",

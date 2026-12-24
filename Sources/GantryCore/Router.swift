@@ -63,11 +63,13 @@ public enum Matcher {
     /// The host is the domain or one of its subdomains. A port in the pattern must be the
     /// link's port, where http and https imply 80 and 443; without one the port is not looked at.
     ///
-    /// A link whose host holds a percent-encoded character that no host name is written with
-    /// matches no domain (`URLText.hostHoldsEscape`): `url.host` is decoded, so
-    /// "https://evil.net%2F.example.com/" would otherwise read as a subdomain of example.com.
+    /// A link whose host is not one a name may be compared with matches no domain
+    /// (`URLText.hostNamesNoSite`). `url.host` is decoded and has its brackets removed, so
+    /// "https://evil.net%2F.example.com/" would otherwise read as a subdomain of example.com
+    /// and "http://[example.com]/" as example.com itself. An IPv6 address in brackets is still
+    /// compared.
     static func domainMatches(_ pattern: String, url: URL) -> Bool {
-        guard !URLText(url.absoluteString).hostHoldsEscape else { return false }
+        guard !URLText(url.absoluteString).hostNamesNoSite else { return false }
         guard let host = url.host.map(URLText.canonicalHost), !host.isEmpty else { return false }
         let (domain, port) = domainAndPort(pattern)
         guard !domain.isEmpty, host == domain || host.hasSuffix("." + domain) else { return false }
@@ -152,12 +154,15 @@ public enum Matcher {
     ///   which site it is on: it matches "https://x.com.evil.net/" and "https://x.com@evil.net/".
     ///   The `*`s before that last one still stop at an "@".
     ///
-    /// A link's host may hold a percent-encoded character that no host name is written with
-    /// ("https://evil.net%2F.x.com/a", see `URLText.hostHoldsEscape`). For such a link a `*` in
-    /// the pattern's host does not take in a "%", so "*.x.com" and "*.x.com/*" do not match that
-    /// one, and a host-only pattern is matched against the host as the link writes it, not as
-    /// `URL.host` decodes it. The two shapes above are let past this as well: a host part that
-    /// is only `*`, and the `*` that ends a pattern with no path.
+    /// A link's host may be one that no name is to be compared with (`URLText.hostNamesNoSite`):
+    /// it holds a percent-encoded character that no host name is written with
+    /// ("https://evil.net%2F.x.com/a"), or brackets around something that is not an IPv6 address
+    /// ("http://[a.x.com]/a"). For such a link a `*` in the pattern's host does not take in a
+    /// "%", a "[" or a "]", so "*.x.com" and "*.x.com/*" match neither, and a host-only pattern
+    /// is matched against the host as the link writes it, brackets included, not as `URL.host`
+    /// decodes and unwraps it. A pattern that writes the escape or the brackets itself
+    /// ("[*]/a") still means that host. The two shapes above are let past this as well: a host
+    /// part that is only `*`, and the `*` that ends a pattern with no path.
     ///
     /// A pattern with a scheme ("https://*.x.com/*", "*://x.com/*") has the scheme matched along
     /// with the host. Without one the link's scheme is not looked at. Each spelling of the link
@@ -166,13 +171,15 @@ public enum Matcher {
         let parts = URLText(pattern)
         let linkText = URLText(url.absoluteString)
         // What a `*` in the pattern's host may stand for.
-        let hostStar = linkText.hostHoldsEscape ? "[^%]*" : ".*"
+        let hostStar = linkText.hostNamesNoSite ? #"[^%\[\]]*"# : ".*"
         if parts.scheme.isEmpty, parts.rest.isEmpty {
             let onlyStars = pattern.allSatisfy { $0 == "*" }
-            let escaped = linkText.hostHoldsEscape && !onlyStars
-            let host = escaped ? linkText.host : url.host ?? ""
-            let regex = wildcardRegex(pattern, star: escaped ? hostStar : ".*", lastStar: ".*")
-            return [host, URLText.canonicalHost(host)].contains { RegexSearch.matches(regex, in: $0) }
+            let asWritten = linkText.hostNamesNoSite && !onlyStars
+            let host = asWritten ? linkText.host : url.host ?? ""
+            let regex = wildcardRegex(pattern, star: asWritten ? hostStar : ".*", lastStar: ".*")
+            // Brackets that hold no address are part of what the link writes, and stay.
+            let tidied = asWritten ? URLText.tidiedHost(host) : URLText.canonicalHost(host)
+            return [host, tidied].contains { RegexSearch.matches(regex, in: $0) }
         }
 
         let site = parts.host + parts.port
