@@ -62,7 +62,12 @@ public enum Matcher {
 
     /// The host is the domain or one of its subdomains. A port in the pattern must be the
     /// link's port, where http and https imply 80 and 443; without one the port is not looked at.
+    ///
+    /// A link whose host holds a percent-encoded character that no host name is written with
+    /// matches no domain (`URLText.hostHoldsEscape`): `url.host` is decoded, so
+    /// "https://evil.net%2F.example.com/" would otherwise read as a subdomain of example.com.
     static func domainMatches(_ pattern: String, url: URL) -> Bool {
+        guard !URLText(url.absoluteString).hostHoldsEscape else { return false }
         guard let host = url.host.map(URLText.canonicalHost), !host.isEmpty else { return false }
         let (domain, port) = domainAndPort(pattern)
         guard !domain.isEmpty, host == domain || host.hasSuffix("." + domain) else { return false }
@@ -147,14 +152,26 @@ public enum Matcher {
     ///   which site it is on: it matches "https://x.com.evil.net/" and "https://x.com@evil.net/".
     ///   The `*`s before that last one still stop at an "@".
     ///
+    /// A link's host may hold a percent-encoded character that no host name is written with
+    /// ("https://evil.net%2F.x.com/a", see `URLText.hostHoldsEscape`). For such a link a `*` in
+    /// the pattern's host does not take in a "%", so "*.x.com" and "*.x.com/*" do not match that
+    /// one, and a host-only pattern is matched against the host as the link writes it, not as
+    /// `URL.host` decodes it. The two shapes above are let past this as well: a host part that
+    /// is only `*`, and the `*` that ends a pattern with no path.
+    ///
     /// A pattern with a scheme ("https://*.x.com/*", "*://x.com/*") has the scheme matched along
     /// with the host. Without one the link's scheme is not looked at. Each spelling of the link
     /// is tried (`URLText.spellingParts`).
     static func wildcardMatches(_ pattern: String, url: URL) -> Bool {
         let parts = URLText(pattern)
+        let linkText = URLText(url.absoluteString)
+        // What a `*` in the pattern's host may stand for.
+        let hostStar = linkText.hostHoldsEscape ? "[^%]*" : ".*"
         if parts.scheme.isEmpty, parts.rest.isEmpty {
-            let host = url.host ?? ""
-            let regex = wildcardRegex(pattern)
+            let onlyStars = pattern.allSatisfy { $0 == "*" }
+            let escaped = linkText.hostHoldsEscape && !onlyStars
+            let host = escaped ? linkText.host : url.host ?? ""
+            let regex = wildcardRegex(pattern, star: escaped ? hostStar : ".*", lastStar: ".*")
             return [host, URLText.canonicalHost(host)].contains { RegexSearch.matches(regex, in: $0) }
         }
 
@@ -165,7 +182,9 @@ public enum Matcher {
         // The pattern's login, if it writes one, and its host and port. Without a login the
         // scheme goes with the host, as there is nothing between them.
         let login = parts.userInfo.isEmpty ? nil : wildcardRegex(parts.scheme + parts.userInfo)
-        let host = wildcardRegex(login == nil ? parts.scheme + site : site)
+        // A `*` that ends a pattern with no path runs on, whatever it meets.
+        let host = wildcardRegex(
+            login == nil ? parts.scheme + site : site, star: hostStar, lastStar: parts.rest.isEmpty ? ".*" : hostStar)
         // Nil when the pattern ends in the host part with a `*`, which then covers the rest.
         let rest = parts.rest.isEmpty && authority.hasSuffix("*") ? nil : wildcardRegex(parts.rest)
         // For such a pattern with no login: the same text over a link with its login left in,
@@ -181,7 +200,7 @@ public enum Matcher {
         let fromScheme = pattern.contains("://")
         let fromHost = parts.scheme.isEmpty
 
-        return URLText(url.absoluteString).spellingParts().contains { link in
+        return linkText.spellingParts().contains { link in
             var starts: [String] = []
             if fromScheme { starts.append(link.scheme) }
             if fromHost { starts.append("") }
@@ -203,12 +222,18 @@ public enum Matcher {
 
     /// The regular expression for wildcard text, anchored at the start and, unless told
     /// otherwise, at the end: `*` is any run of characters (or what `star` allows) and everything
-    /// else stands for itself.
-    private static func wildcardRegex(_ text: String, star: String = ".*", anchoredAtEnd: Bool = true) -> String {
-        let body = text.components(separatedBy: "*")
-            .map(NSRegularExpression.escapedPattern(for:))
-            .joined(separator: star)
-        return "^" + body + (anchoredAtEnd ? "$" : "")
+    /// else stands for itself. `lastStar`, if given, is what a `*` that is the text's last
+    /// character allows.
+    private static func wildcardRegex(
+        _ text: String, star: String = ".*", lastStar: String? = nil, anchoredAtEnd: Bool = true
+    ) -> String {
+        var pieces = text.components(separatedBy: "*").map(NSRegularExpression.escapedPattern(for:))
+        var tail = ""
+        if let lastStar, pieces.count > 1, pieces.last == "" {
+            pieces.removeLast()
+            tail = lastStar
+        }
+        return "^" + pieces.joined(separator: star) + tail + (anchoredAtEnd ? "$" : "")
     }
 }
 
