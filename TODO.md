@@ -20,16 +20,20 @@ Nothing blocked.
 
 ## Ready
 
-### GAN-10 Downloadable release
+### GAN-10 Publish the first downloadable release
 
-The app can only be built from source. A notarized build needs a paid Apple
-Developer account, which the owner has ruled out. An ad-hoc signed build can
-still be published: macOS blocks its first launch until the user allows it
-under Privacy & Security or clears the quarantine attribute.
-Start: `scripts/build-app.sh`; package `build/Gantry.app` as a disk image or
-zip and attach it to a GitHub release.
-Done: a release has a downloadable build, and the README explains the
-first-launch step.
+No release has been published, so the README's Download section points at an
+empty Releases page. Everything short of publishing exists:
+`scripts/package.sh` produces the zip and verifies it, and AGENTS.md
+("Cutting a release") says what to attach. Creating the tag and the GitHub
+release is the owner's action, not an agent's.
+Start: on a clean `main`, run `./scripts/package.sh`, then create release
+`v<version>` on GitHub with the zip attached and its SHA-256 in the notes.
+Download that zip in a browser and follow the README's first-launch steps on
+it: they were written from the strings macOS 27 ships and have not been
+exercised against a real quarantined download.
+Done: a release has a downloadable build, and the README's first-launch
+steps match what macOS shows for it.
 
 ### GAN-15 Bundle identifiers are compared case-sensitively
 
@@ -116,6 +120,19 @@ understood. Putting a skipped rule back in its old position is the hard part,
 because rule order decides which rule wins.
 Done: loading and saving a file written by a newer build leaves everything
 this build did not understand as it was, with tests.
+
+### GAN-23 Release builds run only on the processor they were built on
+
+`scripts/build-app.sh` runs `swift build -c release`, which builds for the
+host alone, so a zip packaged on Apple silicon does not run on an Intel Mac.
+`swift build -c release --arch arm64 --arch x86_64` succeeds with only the
+Command Line Tools and writes a universal binary under
+`.build/apple/Products/Release/` instead of `.build/release/`.
+Start: the `swift build` and `cp` lines in `scripts/build-app.sh`.
+`scripts/package.sh` already names the archive `universal` when the
+executable holds more than one architecture.
+Done: the packaged app runs on both, the README's Download section no longer
+mentions the processor, and `check-bundle.sh` checks for both architectures.
 
 ### GAN-24 Most log lines cannot be read in the system log
 
