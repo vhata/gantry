@@ -49,7 +49,17 @@ and include its ID in the commit message.
   the host, and `URL.host` comes back percent-decoded (`TODO.md`, GAN-41).
 - Regex patterns match the whole URL including its scheme. Velja matches
   without the scheme, so patterns copied from it need `^` rewritten to
-  `^https?://(www\.)?`.
+  `^https?://(www\.)?`. That alone does not tie the pattern to the site:
+  `^https?://(www\.)?example\.com` matches `https://example.com@evil.net/`.
+  The host must also be closed with `(:\d+)?([/?#]|$)`. A bare `:` in that
+  class is wrong, since `example.com:x@evil.net` has one.
+- `Matcher.problem(with:)` is for a pattern that can never match and stops the
+  rule editor saving. `Matcher.advice(for:)` is for a pattern that works but
+  matches more than it looks like, and never stops a save. Its one case
+  (`RegexHostPin`) reads only a few plain shapes and then tries the expression
+  against a link to another site, so it reports only what it has seen match.
+  Keep it that way: no advice is better than wrong advice.
+  `RegexHostPinningTests` also holds the README's regex example.
 
 ## Platform rules that are easy to get wrong
 

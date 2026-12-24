@@ -35,26 +35,6 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-40 A regex rule can be passed by a link that only spells its site
-
-Regex patterns see the link as text and nothing tells the host from the rest,
-so an expression that looks tied to a site matches links to another one.
-Checked on 2026-12-23: `^https://example\.com` and the form AGENTS.md gives
-for patterns copied from Velja, `^https?://(www\.)?example\.com`, both match
-`https://example.com@evil.net/`, whose host is `evil.net`. The README's own
-example, `^https://[^/]+\.corp\.acme\.io/`, does not match
-`https://x.corp.acme.io@evil.net/` but does match
-`https://evil.net?x.corp.acme.io/` and `https://evil.net#x.corp.acme.io/`,
-because `[^/]+` runs past `?` and `#`. Domain patterns are not affected by a
-user name: they compare `url.host` (`domainPatternsDoNotSeeTheLogin`).
-Start: `case .regex` in `Matcher.matches` in `Sources/GantryCore/Router.swift`
-and the Regex lines of the README. Decide between documenting it (a safer
-example such as `^https://([^/?#@]+\.)?corp\.acme\.io(:\d+)?([/?#]|$)`, and a
-sentence on `@`, `?` and `#`), a warning in the rule editor
-(`Matcher.problem`), or both. The matcher cannot fix an expression it is given.
-Done: the README's regex example cannot be passed by a link to another host,
-and the README says what a regex must do to pin the host.
-
 ### GAN-41 A percent-encoded `/`, `?`, `#`, `@` or `\` in a link's host fools host matching
 
 `URL.host` returns the host percent-decoded, so
@@ -72,3 +52,17 @@ Start: `Matcher.domainMatches` and the host-only branch of
 Done: a link whose host holds a percent-encoded character that would end the
 host matches no Domain or host Wildcard pattern for another site, with tests;
 or the entry is deleted with a note of what browsers do with such links.
+
+### GAN-42 The rule editor's regex placeholder is an expression that does not pin its host
+
+The grey example in an empty Regex field is `^https://[^/]+\.corp\.example\.com/`
+(`MatchKind.placeholder` in `Sources/GantryCore/Models.swift`). Checked on
+2026-12-23 for the same shape: `^https://[^/]+\.corp\.acme\.io/` matches
+`https://evil.net?x.corp.acme.io/`. The README's example was replaced with
+`^https://([a-z0-9.-]+\.)?corp\.acme\.io(:\d+)?([/?#]|$)`, which is pinned in
+`RegexHostPinningTests`. Not checked: whether an expression that long fits the
+field in the rule editor, which is 600 points wide less the kind picker.
+Start: `MatchKind.placeholder`; run a build from `build/` against scratch
+settings and look at the field.
+Done: the placeholder is an expression no link to another host matches, with a
+test that holds it, and it is readable in the field.
