@@ -3,12 +3,15 @@ import SwiftUI
 
 final class PickerModel: ObservableObject {
     let url: URL
+    /// Why the user is being asked, when it isn't simply that a rule or the default says so.
+    let note: String?
     let options: [BrowserOption]
     @Published var selected = 0
     var onPick: (BrowserOption) -> Void = { _ in }
 
-    init(url: URL, options: [BrowserOption]) {
+    init(url: URL, note: String? = nil, options: [BrowserOption]) {
         self.url = url
+        self.note = note
         self.options = options
     }
 
@@ -34,6 +37,12 @@ struct PickerView: View {
                 Text(model.url.absoluteString)
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
+                if let note = model.note {
+                    Text(note)
+                        .font(.caption).foregroundStyle(.orange)
+                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 3)
+                }
             }
             .padding(.horizontal, 8).padding(.top, 2)
 
@@ -95,19 +104,38 @@ private final class PickerPanel: NSPanel {
     }
 }
 
+/// How a picker ended.
+enum PickerOutcome {
+    case picked(BrowserOption)
+    /// Esc.
+    case cancelled
+    /// ⌘C: the link is on the clipboard.
+    case copied
+    /// A click somewhere outside the picker.
+    case clickedAway
+}
+
 /// Shows a small floating chooser at the mouse pointer.
-final class PickerController: NSObject, NSWindowDelegate {
+///
+/// The picker stays up until the user answers it: a choice, Esc, ⌘C or a click somewhere else.
+/// Losing keyboard focus is not an answer. A browser coming to the front for the previous link
+/// takes focus without the user having decided anything about this one, so the panel stays on
+/// screen (it floats above other apps) and a click on it gives it the keyboard back.
+final class PickerController: NSObject {
     private var panel: PickerPanel?
-    private var completion: ((BrowserOption?) -> Void)?
+    private var completion: ((PickerOutcome) -> Void)?
+    private var clickMonitors: [Any] = []
 
     var isShowing: Bool { panel != nil }
 
-    func show(url: URL, options: [BrowserOption], completion: @escaping (BrowserOption?) -> Void) {
-        finish(nil)
+    /// The caller must not show a second picker while one is up (`isShowing`); if it does, the
+    /// first one ends as `.cancelled` so that its link is still accounted for.
+    func show(url: URL, note: String? = nil, options: [BrowserOption], completion: @escaping (PickerOutcome) -> Void) {
+        finish(.cancelled)
         self.completion = completion
 
-        let model = PickerModel(url: url, options: options)
-        model.onPick = { [weak self] option in self?.finish(option) }
+        let model = PickerModel(url: url, note: note, options: options)
+        model.onPick = { [weak self] option in self?.finish(.picked(option)) }
 
         let host = NSHostingView(rootView: PickerView(model: model))
         let size = host.fittingSize
@@ -124,7 +152,6 @@ final class PickerController: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentView = host
-        panel.delegate = self
         panel.keyHandler = { [weak self, weak model] event in
             guard let self, let model else { return false }
             return self.handleKey(event, model: model)
@@ -142,6 +169,21 @@ final class PickerController: NSObject, NSWindowDelegate {
 
         self.panel = panel
         panel.makeKeyAndOrderFront(nil)
+        watchForClicksElsewhere(than: panel)
+    }
+
+    /// A click outside the picker dismisses it, as it would a menu. The global monitor sees
+    /// clicks in other apps, the local one clicks in our own windows (Settings).
+    private func watchForClicksElsewhere(than panel: NSPanel) {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        let global = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.finish(.clickedAway)
+        }
+        let local = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self, weak panel] event in
+            if event.window !== panel { self?.finish(.clickedAway) }
+            return event
+        }
+        clickMonitors = [global, local].compactMap { $0 }
     }
 
     private func handleKey(_ event: NSEvent, model: PickerModel) -> Bool {
@@ -150,13 +192,13 @@ final class PickerController: NSObject, NSWindowDelegate {
             if event.charactersIgnoringModifiers == "c" {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(model.url.absoluteString, forType: .string)
-                finish(nil)
+                finish(.copied)
                 return true
             }
             return false
         }
         switch event.keyCode {
-        case 53: finish(nil)  // esc
+        case 53: finish(.cancelled)  // esc
         case 36, 76: model.pick(model.selected)  // return, enter
         case 125, 48: model.move(1)  // down, tab
         case 126: model.move(-1)  // up
@@ -167,17 +209,14 @@ final class PickerController: NSObject, NSWindowDelegate {
         return true
     }
 
-    private func finish(_ option: BrowserOption?) {
+    private func finish(_ outcome: PickerOutcome) {
         guard let panel else { return }
         self.panel = nil
-        panel.delegate = nil
+        clickMonitors.forEach(NSEvent.removeMonitor)
+        clickMonitors = []
         panel.orderOut(nil)
         let done = completion
         completion = nil
-        done?(option)
-    }
-
-    func windowDidResignKey(_ notification: Notification) {
-        finish(nil)
+        done?(outcome)
     }
 }

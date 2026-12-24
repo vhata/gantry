@@ -1,12 +1,15 @@
 import AppKit
 import GantryCore
+import os
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let state = AppState()
     private let picker = PickerController()
     private lazy var settings = SettingsWindowController(state: state)
     private var statusItem: NSStatusItem!
-    private var pending: [URL] = []
+    private var pending = PendingLinks()
+    /// The link the picker is asking about right now.
+    private var asking: URL?
     private var menuActions: [Action] = []
 
     // MARK: Lifecycle
@@ -36,15 +39,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return false
     }
 
+    /// Links still waiting for an answer are lost when the app quits; say which.
+    func applicationWillTerminate(_ notification: Notification) {
+        let waiting = (asking.map { [$0] } ?? []) + pending.removeAll().map(\.url)
+        for url in waiting { logDropped(url.absoluteString, because: "Gantry quit before it was answered") }
+    }
+
     // MARK: Incoming links
 
     @objc private func handleGetURL(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
-        guard let string = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
-            let url = URL(string: string)
-        else { return }
+        let text = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue
         let pid = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value
         let source = pid.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
-        route(url, source: source)
+        switch IncomingLink.parse(text) {
+        case .success(let url): route(url, source: source)
+        case .failure(let rejection):
+            logDropped(text ?? "a request from \(source ?? "an unknown app")", because: rejection.reason)
+        }
     }
 
     /// Local .html files opened with Gantry.
@@ -53,7 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func route(_ original: URL, source: String?) {
-        guard let scheme = original.scheme?.lowercased(), ["http", "https", "file"].contains(scheme) else { return }
+        if let rejection = IncomingLink.rejection(for: original) {
+            logDropped(original.absoluteString, because: rejection.reason)
+            return
+        }
         state.reloadIfChangedOnDisk()
         let config = state.config
         let url = config.stripTracking ? URLCleaner.clean(original) : original
@@ -66,30 +80,103 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         let resolution = Router.resolve(url: url, sourceApp: source, forcePrompt: forcePrompt, config: config)
-        if case .open(let target) = resolution.action, Launcher.open(url, target: target) { return }
-        // Asked to prompt, or the chosen app is gone.
-        pending.append(url)
+        var note: String?
+        if case .open(let target) = resolution.action {
+            let name = state.name(for: target)
+            let started = Launcher.open(url, target: target) { [weak self] error in
+                guard let self, let error else { return }
+                // The app was found but did not take the link: ask instead of losing it.
+                log(
+                    "\(name) failed to open \(IncomingLink.forLog(url.absoluteString)): \(error.localizedDescription). Asking instead."
+                )
+                self.pending.add(url, note: "\(name) could not open this link. Choose another browser.")
+                self.showNextPicker()
+            }
+            if started { return }
+            log(
+                "\(name) is not available for \(IncomingLink.forLog(url.absoluteString)). Asking instead."
+            )
+            note = "\(name) is not available. Choose another browser."
+        }
+        pending.add(url, note: note)
         showNextPicker()
     }
 
     private func showNextPicker() {
-        guard !picker.isShowing, !pending.isEmpty else { return }
-        let url = pending.removeFirst()
+        guard !picker.isShowing, let link = pending.next() else { return }
+        let url = link.url
+        var note = link.note
         state.refresh()
-        let options = state.pickerOptions
+        var options = state.pickerOptions
+        if options.isEmpty {
+            // Nothing is switched on for the picker. Offer every browser rather than nothing.
+            options = state.options
+            let explanation = "No browsers are switched on for the picker, so all of them are listed."
+            note = note.map { "\($0) \(explanation)" } ?? explanation
+        }
         guard !options.isEmpty else {
-            NSSound.beep()
-            settings.show()
+            reportNoBrowsers(for: [url] + pending.removeAll().map(\.url))
             return
         }
-        picker.show(url: url, options: options) { [weak self] choice in
+        asking = url
+        picker.show(url: url, note: note, options: options) { [weak self] outcome in
             guard let self else { return }
-            if let choice {
-                Launcher.open(url, target: choice.target)
-            } else if self.pending.isEmpty, !self.settings.isVisible {
-                NSApp.hide(nil)  // give focus back to whatever was in front
+            self.asking = nil
+            switch outcome {
+            case .picked(let option):
+                // The next picker waits for this launch to be reported. Shown any sooner, it
+                // would lose the keyboard to the browser as that comes to the front.
+                let started = Launcher.open(url, target: option.target) { [weak self] error in
+                    guard let self else { return }
+                    if let error {
+                        log(
+                            "\(option.name) failed to open \(IncomingLink.forLog(url.absoluteString)): "
+                                + "\(error.localizedDescription). Asking again.")
+                        self.pending.offerAgain(url, note: "\(option.name) could not open this link.")
+                    }
+                    self.showNextPicker()
+                }
+                if started { return }
+                log("\(option.name) is not available for \(IncomingLink.forLog(url.absoluteString)). Asking again.")
+                self.pending.offerAgain(url, note: "\(option.name) is not available.")
+            case .cancelled:
+                logDropped(url.absoluteString, because: "cancelled in the picker")
+                self.giveFocusBack()
+            case .copied:
+                log("copied \(IncomingLink.forLog(url.absoluteString)) from the picker instead of opening it")
+                self.giveFocusBack()
+            case .clickedAway:
+                logDropped(url.absoluteString, because: "the picker was dismissed by a click elsewhere")
             }
             DispatchQueue.main.async { self.showNextPicker() }
+        }
+    }
+
+    /// After the last picker is dismissed from the keyboard, hand focus to whatever was in front.
+    private func giveFocusBack() {
+        if pending.isEmpty, !settings.isVisible { NSApp.hide(nil) }
+    }
+
+    /// No browser is installed that the picker could offer, so these links cannot be opened.
+    private func reportNoBrowsers(for urls: [URL]) {
+        for url in urls { logDropped(url.absoluteString, because: "no browser is available to offer") }
+        let alert = NSAlert()
+        alert.messageText =
+            urls.count == 1 ? "Gantry could not open a link" : "Gantry could not open \(urls.count) links"
+        alert.informativeText =
+            "No browser is available to choose from. Add one in the Browsers tab of Settings.\n\n"
+            + urls.prefix(5).map(\.absoluteString).joined(separator: "\n")
+            + (urls.count > 5 ? "\n…" : "")
+        alert.addButton(withTitle: "Open Settings")
+        alert.addButton(withTitle: urls.count == 1 ? "Copy Link" : "Copy Links")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: settings.show()
+        case .alertSecondButtonReturn:
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(urls.map(\.absoluteString).joined(separator: "\n"), forType: .string)
+        default: break
         }
     }
 
@@ -163,4 +250,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         NSApp.mainMenu = main
     }
+}
+
+/// Writes a line to the system log, readable there. NSLog will not do: the unified log records
+/// every NSLog line as `<private>`, so a search for it finds nothing.
+private let linkLog = Logger(subsystem: "net.vhata.gantry", category: "links")
+
+private func log(_ message: String) {
+    linkLog.notice("Gantry: \(message, privacy: .public)")
+}
+
+/// Every link that ends up nowhere is logged through here, so `log show` can answer "where did
+/// my link go?" with one search for "dropped". The link is logged without its query, fragment
+/// or login (`IncomingLink.forLog`), because those can carry sign-in tokens.
+private func logDropped(_ link: String, because reason: String) {
+    log("dropped \(IncomingLink.forLog(link)): \(reason)")
 }

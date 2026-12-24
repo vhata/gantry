@@ -104,26 +104,31 @@ enum BrowserCatalog {
 }
 
 enum Launcher {
-    /// Returns false if the target app can't be found (caller should fall back to the picker).
-    @discardableResult
-    static func open(_ url: URL, target: Target) -> Bool {
+    /// Asks the target app to open the link. Returns false if the app can't be found, in which
+    /// case nothing was started and `completion` is never called (the caller should fall back
+    /// to the picker).
+    ///
+    /// Finding the app is not the same as opening the link: the launch itself can still fail
+    /// (a damaged or blocked app, a volume that went away). `completion` runs on the main thread
+    /// once the system reports the outcome, with the error if there was one.
+    static func open(_ url: URL, target: Target, completion: @escaping (Error?) -> Void) -> Bool {
         guard target.bundleID != BrowserCatalog.ownBundleID,
             let appURL = BrowserCatalog.appURL(bundleID: target.bundleID)
         else { return false }
         let config = NSWorkspace.OpenConfiguration()
+        let finished: (NSRunningApplication?, Error?) -> Void = { _, error in
+            DispatchQueue.main.async { completion(error) }
+        }
 
         if let profile = target.profile, BrowserCatalog.supportsProfiles(target.bundleID) {
             // Same as `open -na Chrome --args --profile-directory=… URL`: the short-lived second
             // instance hands the URL to the running browser, which opens it in that profile.
             config.arguments = ["--profile-directory=\(profile)", url.absoluteString]
             config.createsNewApplicationInstance = true
-            NSWorkspace.shared.openApplication(at: appURL, configuration: config) { _, error in
-                if let error { NSLog("Gantry: launch failed: \(error.localizedDescription)") }
-            }
+            NSWorkspace.shared.openApplication(at: appURL, configuration: config, completionHandler: finished)
         } else {
-            NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: config) { _, error in
-                if let error { NSLog("Gantry: open failed: \(error.localizedDescription)") }
-            }
+            NSWorkspace.shared.open(
+                [url], withApplicationAt: appURL, configuration: config, completionHandler: finished)
         }
         return true
     }

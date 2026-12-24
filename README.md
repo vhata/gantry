@@ -54,6 +54,19 @@ useful above a broader one: send `maps.google.com` to the default while the rest
 `google.com` goes to a work profile.
 
 In the picker: click, press 1–9, or use ↑/↓ and Return. ⌘C copies the link; Esc cancels.
+The picker stays up until you answer it. Esc or a click anywhere else dismisses it without
+opening the link; another app coming to the front does not, and a click on the picker gives
+it the keyboard back. Links that arrive meanwhile wait their turn.
+
+A link is never dropped silently. If the browser a rule or the default points at is missing,
+or fails to open the link, the picker asks instead and says why. If no browser is switched on
+for the picker, it lists all of them. Anything that does end up nowhere (a link you dismissed,
+a link with a scheme other than http, https or file) is written to the system log with the
+reason. The logged link leaves out its query string, since that is where sign-in tokens travel:
+
+```sh
+log show --last 1h --predicate 'process == "Gantry" and eventMessage contains "dropped"'
+```
 
 ## Desktop-app handoffs
 

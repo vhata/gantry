@@ -31,24 +31,6 @@ zip and attach it to a GitHub release.
 Done: a release has a downloadable build, and the README explains the
 first-launch step.
 
-### GAN-13 Links can be lost without a trace
-
-Found by code review; the picker part was also seen on screen.
-- The picker closes whenever it loses focus, and the link is discarded. With
-  two links pending, choosing a browser for the first one can cancel the
-  second as that browser comes to the front.
-- When no browser is switched on for the picker, the link is dropped and the
-  rest of the queue stalls.
-- `Launcher.open` reports success once the app is found. If the launch then
-  fails, the error is only logged.
-- A link that `URL(string:)` rejects, or one with an unsupported scheme, is
-  dropped with no log.
-Start: `PickerController` in `Sources/Gantry/Picker.swift`; `route` and
-`showNextPicker` in `Sources/Gantry/AppDelegate.swift`; `Launcher.open` in
-`Sources/Gantry/Browsers.swift`.
-Done: every link either opens somewhere, or is offered again, or is logged
-with the reason it was dropped.
-
 ### GAN-15 Bundle identifiers are compared case-sensitively
 
 Found by code review. LaunchServices resolves bundle identifiers without
@@ -149,3 +131,18 @@ understood. Putting a skipped rule back in its old position is the hard part,
 because rule order decides which rule wins.
 Done: loading and saving a file written by a newer build leaves everything
 this build did not understand as it was, with tests.
+
+### GAN-24 Most log lines cannot be read in the system log
+
+The unified log records `NSLog` output as `<private>`. Only the dropped-link
+lines in `AppDelegate.swift` use `os.Logger`; every other line (config reload
+and save failures, handoff launch failures, a regex that ran out of time,
+set-default failures) is invisible in Console and `log show`. A handoff whose
+app was found but failed to launch is also still only logged, not offered
+again. Several of those calls build the NSLog format string by interpolation,
+so a `%` in an error message is read as a format specifier.
+Start: `grep -rn NSLog Sources/`; move the `log` helper out of
+`AppDelegate.swift` so both targets can use it (GantryCore imports only
+Foundation, so it needs a hook the app sets).
+Done: no `NSLog` remains, each line is readable with `log show`, and no link
+or file content is logged that should not be.
