@@ -18,8 +18,8 @@ browser you actually want, based on rules — or asks you with a picker at the m
 Builds are published on the [Releases page](https://github.com/vhata/gantry/releases) as
 `Gantry-<version>-universal.zip`. The one download is built for Apple silicon and Intel Macs.
 The Intel half has been run under Rosetta but not on an Intel Mac; if it misbehaves on one,
-please open an issue. If nothing is listed there, build from source instead. Unzip the download and move `Gantry.app` to
-`/Applications`.
+please open an issue. If nothing is listed there, build from source instead. Unzip the
+download and move `Gantry.app` to `/Applications`.
 
 The app is not notarized by Apple, so macOS refuses to open a downloaded copy the first time.
 Either allow it by hand:
