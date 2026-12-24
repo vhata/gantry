@@ -118,24 +118,6 @@ Done: a `*` in the host part of a pattern cannot cross the first `/`, `?` or
 `#` of the link, patterns such as `*/admin/*` and `*` still match, and the
 README says so, with tests.
 
-### GAN-25 Source apps and the menu tick still compare bundle identifiers exactly
-
-Left over from making target identifiers case-insensitive (`BundleID` and
-`TargetKey` in `Sources/GantryCore/BundleID.swift`). Three comparisons were
-outside that change:
-- A rule's `sourceApps` are matched with `contains` in `Matcher.matches`, so a
-  hand-edited `com.tinyspeck.slackmacgap` in another case never matches. The
-  rule editor's duplicate checks on `sourceApps` are exact too.
-- `Router.handoff` decides whether a link came from the app it would be handed
-  to with an exact `contains` on `HandoffApp.bundleIDs`.
-- The menu-bar menu ticks the default with `action == config.defaultAction`,
-  so a default typed in another case has no tick. `AppState.listed(_:)`
-  already gives the spelling to compare with.
-Start: `Sources/GantryCore/Router.swift`, `Sources/GantryCore/Handoff.swift`,
-`menuNeedsUpdate` in `Sources/Gantry/AppDelegate.swift`.
-Done: each uses `BundleID` or `Target.isSame(as:)`, with tests for the two in
-GantryCore, and the README line saying source apps are matched exactly goes.
-
 ### GAN-29 Tidy up after duplicate ids and hand-added apps
 
 Left over from GAN-19.

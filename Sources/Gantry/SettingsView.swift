@@ -393,14 +393,14 @@ private struct RuleEditor: View {
         NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
             .compactMap { app in
-                guard let id = app.bundleIdentifier, !rule.sourceApps.contains(id) else { return nil }
+                guard let id = app.bundleIdentifier, !BundleID.contains(id, in: rule.sourceApps) else { return nil }
                 return (id, app.localizedName ?? id)
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     private func addSource(_ id: String) {
-        if !rule.sourceApps.contains(id) { rule.sourceApps.append(id) }
+        if !BundleID.contains(id, in: rule.sourceApps) { rule.sourceApps.append(id) }
     }
 
     /// The rule as it will be saved: blank patterns dropped, and a name made up if there is none.

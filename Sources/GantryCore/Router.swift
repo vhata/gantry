@@ -25,7 +25,7 @@ public enum Matcher {
         let patterns = rule.patterns.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !patterns.isEmpty || !rule.sourceApps.isEmpty else { return false }
         if !rule.sourceApps.isEmpty {
-            guard let sourceApp, rule.sourceApps.contains(sourceApp) else { return false }
+            guard let sourceApp, BundleID.contains(sourceApp, in: rule.sourceApps) else { return false }
         }
         return patterns.isEmpty || patterns.contains { matches($0, url: url) }
     }

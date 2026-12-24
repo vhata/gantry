@@ -206,8 +206,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         state.refresh()
         menu.removeAllItems()
-        menuActions = [.prompt] + state.pickerOptions.map { .open($0.target) }
-        if !menuActions.contains(state.config.defaultAction) { menuActions.append(state.config.defaultAction) }
+        // The default may be saved with its bundle identifier in another case. Its row holds the
+        // saved action, found through the spelling the list uses, so that it is ticked rather
+        // than added a second time and choosing it again leaves the file's spelling alone.
+        let current = state.config.defaultAction
+        let listedCurrent = state.listed(current)
+        menuActions = ([.prompt] + state.pickerOptions.map { .open($0.target) })
+            .map { $0 == listedCurrent ? current : $0 }
+        if !menuActions.contains(current) { menuActions.append(current) }
 
         let header = NSMenuItem(title: "Open links without a rule in", action: nil, keyEquivalent: "")
         header.isEnabled = false
@@ -217,7 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 title: state.name(for: action), action: #selector(chooseDefault(_:)), keyEquivalent: "")
             item.target = self
             item.tag = index
-            item.state = action == state.config.defaultAction ? .on : .off
+            item.state = action == current ? .on : .off
             if case .open(let target) = action, let url = BrowserCatalog.appURL(bundleID: target.bundleID) {
                 let icon = NSWorkspace.shared.icon(forFile: url.path)
                 icon.size = NSSize(width: 16, height: 16)
