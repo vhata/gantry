@@ -35,20 +35,6 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-42 The rule editor's regex placeholder is an expression that does not pin its host
-
-The grey example in an empty Regex field is `^https://[^/]+\.corp\.example\.com/`
-(`MatchKind.placeholder` in `Sources/GantryCore/Models.swift`). Checked on
-2026-12-23 for the same shape: `^https://[^/]+\.corp\.acme\.io/` matches
-`https://evil.net?x.corp.acme.io/`. The README's example was replaced with
-`^https://([a-z0-9.-]+\.)?corp\.acme\.io(:\d+)?([/?#]|$)`, which is pinned in
-`RegexHostPinningTests`. Not checked: whether an expression that long fits the
-field in the rule editor, which is 600 points wide less the kind picker.
-Start: `MatchKind.placeholder`; run a build from `build/` against scratch
-settings and look at the field.
-Done: the placeholder is an expression no link to another host matches, with a
-test that holds it, and it is readable in the field.
-
 ### GAN-43 A name in brackets is read as a host
 
 `URL(string: "http://[example.com]/")!.host` is `example.com`: Foundation takes
