@@ -66,7 +66,7 @@ and include its ID in the commit message.
   only if `Info.plist` lists that type under `NSUserActivityTypes`. Tried on
   2026-12-23 from Safari on a second Mac: the Dock showed a Handoff item named
   Gantry (subrole `AXHandoffDockItem`), and clicking it opened the page in the
-  default action's browser. Being ad-hoc signed did not matter. Nothing local
+  browser the owner's settings chose. Being ad-hoc signed did not matter. Nothing local
   can stand in for a second device: `open <url>` sends the link event.
 - To try Handoff again: both devices need the same Apple account, and a Mac
   that has just signed in may need Handoff switched off and on before the other
