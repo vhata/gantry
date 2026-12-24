@@ -52,18 +52,6 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-15 Bundle identifiers are compared case-sensitively
-
-Found by code review. LaunchServices resolves bundle identifiers without
-regard to case, but the code compares them exactly. A hand-edited target
-`com.google.chrome` loses its profile silently, and a target spelled
-`NET.VHATA.GANTRY` passes the self-check, so the app can send a link to
-itself. "Other App…" also accepts Gantry as a target.
-Start: `Launcher.open`, `supportsProfiles` and `ownBundleID` in
-`Sources/Gantry/Browsers.swift`.
-Done: identifiers are compared case-insensitively everywhere, Gantry can never
-be its own target, and choosing it in Settings is refused.
-
 ### GAN-19 Settings and the file on disk can disagree
 
 Found by code review, reasoned.
@@ -141,3 +129,21 @@ Start: `Matcher.wildcardMatches` in `Sources/GantryCore/Router.swift`.
 Done: a `*` in the host part of a pattern cannot cross the first `/`, `?` or
 `#` of the link, patterns such as `*/admin/*` and `*` still match, and the
 README says so, with tests.
+
+### GAN-25 Source apps and the menu tick still compare bundle identifiers exactly
+
+Left over from making target identifiers case-insensitive (`BundleID` and
+`TargetKey` in `Sources/GantryCore/BundleID.swift`). Three comparisons were
+outside that change:
+- A rule's `sourceApps` are matched with `contains` in `Matcher.matches`, so a
+  hand-edited `com.tinyspeck.slackmacgap` in another case never matches. The
+  rule editor's duplicate checks on `sourceApps` are exact too.
+- `Router.handoff` decides whether a link came from the app it would be handed
+  to with an exact `contains` on `HandoffApp.bundleIDs`.
+- The menu-bar menu ticks the default with `action == config.defaultAction`,
+  so a default typed in another case has no tick. `AppState.listed(_:)`
+  already gives the spelling to compare with.
+Start: `Sources/GantryCore/Router.swift`, `Sources/GantryCore/Handoff.swift`,
+`menuNeedsUpdate` in `Sources/Gantry/AppDelegate.swift`.
+Done: each uses `BundleID` or `Target.isSame(as:)`, with tests for the two in
+GantryCore, and the README line saying source apps are matched exactly goes.

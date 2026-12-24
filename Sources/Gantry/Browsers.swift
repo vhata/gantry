@@ -26,7 +26,15 @@ enum BrowserCatalog {
         "com.vivaldi.Vivaldi": "Vivaldi",
     ]
 
-    static func supportsProfiles(_ bundleID: String) -> Bool { chromiumDataDirs[bundleID] != nil }
+    /// Bundle identifiers are compared without regard to case throughout (see `BundleID`), as
+    /// LaunchServices does: a target typed as `com.google.chrome` still has profiles.
+    static func supportsProfiles(_ bundleID: String) -> Bool {
+        BundleID.value(for: bundleID, in: chromiumDataDirs) != nil
+    }
+
+    /// Whether `bundleID` is this app, however it is spelled. Gantry is never a target: a link
+    /// sent to ourselves would come straight back.
+    static func isOwn(_ bundleID: String) -> Bool { BundleID.same(bundleID, ownBundleID) }
 
     static func appName(at url: URL) -> String {
         FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
@@ -48,21 +56,28 @@ enum BrowserCatalog {
         let ws = NSWorkspace.shared
         let httpIDs = Set(
             ws.urlsForApplications(toOpen: URL(string: "http://example.com")!)
-                .compactMap { Bundle(url: $0)?.bundleIdentifier })
-        var seen: Set<String> = [ownBundleID]
+                .compactMap { Bundle(url: $0)?.bundleIdentifier }.map(BundleID.folded))
+        let extra = Set(extra.map(BundleID.folded))
+        // Folded identifiers, so one app is listed once however config.json spells it.
+        var seen: Set<String> = [BundleID.folded(ownBundleID)]
         var result: [(String, URL)] = []
         for url in ws.urlsForApplications(toOpen: URL(string: "https://example.com")!) {
-            guard let id = Bundle(url: url)?.bundleIdentifier, httpIDs.contains(id), !seen.contains(id),
-                extra.contains(id) || AppClassifier.looksLikeBrowser(declaredSchemes: declaredSchemes(at: url))
+            guard let id = Bundle(url: url)?.bundleIdentifier else { continue }
+            let folded = BundleID.folded(id)
+            guard httpIDs.contains(folded), !seen.contains(folded),
+                extra.contains(folded)
+                    || AppClassifier.looksLikeBrowser(declaredSchemes: declaredSchemes(at: url))
             else { continue }
-            seen.insert(id)
+            seen.insert(folded)
             // Prefer the copy LaunchServices would actually launch for this bundle ID.
             result.append((id, appURL(bundleID: id) ?? url))
         }
-        for id in extra where !seen.contains(id) {
-            guard let url = appURL(bundleID: id) else { continue }
-            seen.insert(id)
-            result.append((id, url))
+        // Sorted so the result does not depend on the order a set happens to iterate in.
+        for folded in extra.sorted() where !seen.contains(folded) {
+            guard let url = appURL(bundleID: folded) else { continue }
+            seen.insert(folded)
+            // List the app under the identifier it declares, not the spelling in config.json.
+            result.append((Bundle(url: url)?.bundleIdentifier ?? folded, url))
         }
         return result.sorted {
             appName(at: $0.1).localizedCaseInsensitiveCompare(appName(at: $1.1)) == .orderedAscending
@@ -71,7 +86,7 @@ enum BrowserCatalog {
 
     /// (directory name, display name) for each profile of a Chromium-family browser.
     static func chromiumProfiles(bundleID: String) -> [(dir: String, name: String)] {
-        guard let rel = chromiumDataDirs[bundleID] else { return [] }
+        guard let rel = BundleID.value(for: bundleID, in: chromiumDataDirs) else { return [] }
         let localState = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(rel).appendingPathComponent("Local State")
         guard let data = try? Data(contentsOf: localState),
@@ -112,7 +127,7 @@ enum Launcher {
     /// (a damaged or blocked app, a volume that went away). `completion` runs on the main thread
     /// once the system reports the outcome, with the error if there was one.
     static func open(_ url: URL, target: Target, completion: @escaping (Error?) -> Void) -> Bool {
-        guard target.bundleID != BrowserCatalog.ownBundleID,
+        guard !BrowserCatalog.isOwn(target.bundleID),
             let appURL = BrowserCatalog.appURL(bundleID: target.bundleID)
         else { return false }
         let config = NSWorkspace.OpenConfiguration()
@@ -144,6 +159,20 @@ enum AppChooser {
         panel.prompt = "Choose"
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         return Bundle(url: url)?.bundleIdentifier
+    }
+
+    /// Lets the user pick an app to send links to; returns its bundle ID. Choosing Gantry itself
+    /// (this copy or any other) is refused with a message, and nil is returned.
+    static func chooseTarget() -> String? {
+        guard let id = chooseApp() else { return nil }
+        guard !BrowserCatalog.isOwn(id) else {
+            let alert = NSAlert()
+            alert.messageText = "Gantry can't send links to itself"
+            alert.informativeText = "Choose the browser or app that should open the link."
+            alert.runModal()
+            return nil
+        }
+        return id
     }
 }
 
