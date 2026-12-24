@@ -1,0 +1,95 @@
+import Foundation
+
+/// The text of a URL, or of a pattern written like one, cut into the pieces patterns care about.
+/// Nothing is decoded or re-encoded, so the pieces always join back into the original text.
+struct URLText: Equatable {
+    /// The scheme with its "://", or empty when the text has none.
+    var scheme = ""
+    /// The user and password with their "@", or empty.
+    var userInfo = ""
+    var host = ""
+    /// The port with its ":", or empty. A bare ":" counts, so a pattern can end there.
+    var port = ""
+    /// The path, query and fragment: everything from the first "/", "?" or "#" after the host.
+    var rest = ""
+
+    init(_ text: String) {
+        var remainder = Substring(text)
+        // "://" is a scheme separator only before the path starts. In
+        // "example.com/login?next=https://a" it belongs to the query.
+        if let separator = remainder.range(of: "://"),
+            !remainder[..<separator.lowerBound].contains(where: Self.endsAuthority)
+        {
+            scheme = String(remainder[..<separator.upperBound])
+            remainder = remainder[separator.upperBound...]
+        }
+        var authority = remainder
+        if let end = remainder.firstIndex(where: Self.endsAuthority) {
+            authority = remainder[..<end]
+            rest = String(remainder[end...])
+        }
+        if let at = authority.lastIndex(of: "@") {
+            userInfo = String(authority[...at])
+            authority = authority[authority.index(after: at)...]
+        }
+        // A colon is a port separator when digits (or nothing) follow it and the host before it
+        // is a name or a bracketed IPv6 address, not the middle of a bare "::1".
+        if let colon = authority.lastIndex(of: ":"),
+            authority[authority.index(after: colon)...].allSatisfy(Self.isDigit),
+            authority[..<colon].hasSuffix("]") || !authority[..<colon].contains(":")
+        {
+            port = String(authority[colon...])
+            authority = authority[..<colon]
+        }
+        host = String(authority)
+    }
+
+    static func endsAuthority(_ character: Character) -> Bool {
+        character == "/" || character == "?" || character == "#"
+    }
+
+    static func isDigit(_ character: Character) -> Bool {
+        character.isASCII && character.isNumber
+    }
+
+    /// The host as rules compare it: lowercased, without the trailing dot of a fully qualified
+    /// name and without the brackets of an IPv6 address.
+    static func canonicalHost(_ host: String) -> String {
+        var s = Substring(host.lowercased())
+        while s.hasSuffix(".") { s.removeLast() }
+        if s.hasPrefix("["), s.hasSuffix("]") { s = s.dropFirst().dropLast() }
+        return String(s)
+    }
+
+    /// Other ways of writing the same address, for patterns that are compared with the URL's
+    /// text: as written first, then without the user and the host's trailing dot, then without
+    /// the port as well, each also with the "/" that an empty path stands for.
+    ///
+    /// A pattern is tried against every one, so these only ever add matches.
+    func spellings(withScheme: Bool = true) -> [String] {
+        let start = withScheme ? scheme : ""
+        var bareHost = Substring(host)
+        while bareHost.hasSuffix(".") { bareHost.removeLast() }
+        let paths = rest.hasPrefix("/") ? [rest] : [rest, "/" + rest]
+
+        var result = [start + userInfo + host + port + rest]
+        for path in paths {
+            for candidate in [start + bareHost + port + path, start + bareHost + path]
+            where !result.contains(candidate) {
+                result.append(candidate)
+            }
+        }
+        return result
+    }
+
+    /// A pattern as typed and, if it holds characters a URL cannot (a space, an accented
+    /// letter), also as a URL would carry them, percent-encoded. Characters a URL can hold are
+    /// left alone, so "%2F" and "/" stay different.
+    static func patternSpellings(_ pattern: String) -> [String] {
+        let encoded = pattern.addingPercentEncoding(withAllowedCharacters: urlCharacters) ?? pattern
+        return encoded == pattern ? [pattern] : [pattern, encoded]
+    }
+
+    /// Printable ASCII apart from the space.
+    private static let urlCharacters = CharacterSet(charactersIn: "\u{21}"..."\u{7E}")
+}

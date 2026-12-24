@@ -283,7 +283,7 @@ private struct RuleEditor: View {
 
     private var problem: String? {
         if filledPatterns.isEmpty && rule.sourceApps.isEmpty { return "Add a URL pattern or a source app." }
-        if filledPatterns.contains(where: { !Matcher.isValid($0) }) { return "One of the regexes isn't valid." }
+        if let problem = filledPatterns.lazy.compactMap(Matcher.problem(with:)).first { return problem }
         return nil
     }
 

@@ -64,24 +64,6 @@ Start: `Launcher.open`, `supportsProfiles` and `ownBundleID` in
 Done: identifiers are compared case-insensitively everywhere, Gantry can never
 be its own target, and choosing it in Settings is refused.
 
-### GAN-18 Pattern edge cases disagree with the README
-
-Found by code review, each demonstrated.
-- "URL starts with `https://example.com`" also matches
-  `https://example.com.evil.net/` and `https://example.com@evil.net/`.
-- A domain pattern pasted with a port, user or query (`github.com:443`) never
-  matches. A trailing-dot host (`github.com.`) and an internationalised domain
-  typed in Unicode do not match either.
-- Wildcard `example.com/*` and prefix `https://example.com/` miss
-  `https://example.com`. A wildcard with a path misses URLs that carry a port
-  or user. A wildcard containing `://` in its query can never match.
-- "URL contains" does not match across percent-encoding.
-- The rule editor checks only regex syntax, and without the case-insensitive
-  option used when matching.
-Start: `Matcher` in `Sources/GantryCore/Router.swift`.
-Done: each case either behaves as the README says or the README says
-otherwise, with tests.
-
 ### GAN-19 Settings and the file on disk can disagree
 
 Found by code review, reasoned.
@@ -145,3 +127,17 @@ Start: `grep -rn NSLog Sources/`; move the `log` helper out of
 Foundation, so it needs a hook the app sets).
 Done: no `NSLog` remains, each line is readable with `log show`, and no link
 or file content is logged that should not be.
+
+### GAN-28 A wildcard that starts with `*` can match in the path of another site
+
+`*` matches any run of characters, `/` included, and a pattern with a path is
+matched against the whole link. So `*.example.com/*` matches
+`https://evil.net/x.example.com/` and `https://evil.net/?.example.com/`: the
+`*` meant for a subdomain takes in another host and the start of its path.
+The README says `*` crosses `/`, but nobody writing `*.example.com/*` means
+that. Left out of GAN-18 because the fix changes what existing wildcard rules
+match (`*/admin/*` relies on the leading `*` covering a whole host).
+Start: `Matcher.wildcardMatches` in `Sources/GantryCore/Router.swift`.
+Done: a `*` in the host part of a pattern cannot cross the first `/`, `?` or
+`#` of the link, patterns such as `*/admin/*` and `*` still match, and the
+README says so, with tests.

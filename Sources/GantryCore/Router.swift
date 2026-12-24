@@ -8,15 +8,13 @@ public enum Matcher {
 
         switch pattern.kind {
         case .domain:
-            guard let host = url.host?.lowercased() else { return false }
-            let domain = normalizedDomain(value)
-            return !domain.isEmpty && (host == domain || host.hasSuffix("." + domain))
+            return domainMatches(value, url: url)
         case .contains:
-            return full.range(of: value, options: .caseInsensitive) != nil
+            return URLText.patternSpellings(value).contains { full.range(of: $0, options: .caseInsensitive) != nil }
         case .prefix:
-            return full.range(of: value, options: [.caseInsensitive, .anchored]) != nil
+            return URLText.patternSpellings(value).contains { prefixMatches($0, url: url) }
         case .wildcard:
-            return wildcardMatches(value, url: url)
+            return URLText.patternSpellings(value).contains { wildcardMatches($0, url: url) }
         case .regex:
             return RegexSearch.matches(value, in: full)
         }
@@ -33,38 +31,119 @@ public enum Matcher {
     }
 
     public static func isValid(_ pattern: URLPattern) -> Bool {
-        guard pattern.kind == .regex else { return true }
-        return (try? NSRegularExpression(pattern: pattern.value)) != nil
+        problem(with: pattern) == nil
+    }
+
+    /// Why `pattern` can never match any link, as a sentence for the rule editor, or nil if it
+    /// can. A blank pattern is not a problem: the matcher skips it.
+    public static func problem(with pattern: URLPattern) -> String? {
+        let value = pattern.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        switch pattern.kind {
+        case .regex:
+            // Compiled with the option the matcher uses, and not through the shared cache, which
+            // would otherwise fill with every half-typed expression.
+            let compiles = (try? NSRegularExpression(pattern: value, options: [.caseInsensitive])) != nil
+            return compiles ? nil : "\"\(value)\" isn't a valid regular expression."
+        case .prefix:
+            // Every link starts with its scheme, so the text has to start with one too, or with
+            // the beginning of one ("http" covers both http and https).
+            let lowered = value.lowercased()
+            let startsAScheme = IncomingLink.supportedSchemes.contains { ($0 + "://").hasPrefix(lowered) }
+            if !URLText(value).scheme.isEmpty || startsAScheme { return nil }
+            return "\"\(value)\" can't match: \"URL starts with\" needs the scheme, "
+                + "as in https://\(value)."
+        case .domain:
+            return domainAndPort(value).domain.isEmpty ? "\"\(value)\" doesn't name a domain." : nil
+        case .contains, .wildcard:
+            return nil
+        }
+    }
+
+    /// The host is the domain or one of its subdomains. A port in the pattern must be the
+    /// link's port, where http and https imply 80 and 443; without one the port is not looked at.
+    static func domainMatches(_ pattern: String, url: URL) -> Bool {
+        guard let host = url.host.map(URLText.canonicalHost), !host.isEmpty else { return false }
+        let (domain, port) = domainAndPort(pattern)
+        guard !domain.isEmpty, host == domain || host.hasSuffix("." + domain) else { return false }
+        guard let port else { return true }
+        let implied = ["http": 80, "https": 443][url.scheme?.lowercased() ?? ""]
+        return port == (url.port ?? implied)
     }
 
     /// Accepts "github.com", "*.github.com", or a pasted URL, and returns the bare domain.
     static func normalizedDomain(_ raw: String) -> String {
-        var s = raw.lowercased()
-        if let r = s.range(of: "://") { s = String(s[r.upperBound...]) }
-        if let slash = s.firstIndex(of: "/") { s = String(s[..<slash]) }
+        domainAndPort(raw).domain
+    }
+
+    /// The domain a pattern names, and its port if it gives one. The pattern may be a bare
+    /// domain, "*.github.com", or anything pasted from an address bar: the scheme, user, path,
+    /// query and fragment are dropped, as is the trailing dot of a fully qualified name.
+    static func domainAndPort(_ raw: String) -> (domain: String, port: Int?) {
+        let text = URLText(raw.lowercased())
+        var s = text.host
         while s.hasPrefix("*.") { s.removeFirst(2) }
         while s.hasPrefix(".") { s.removeFirst() }
-        return s
+        s = URLText.canonicalHost(s)
+        // Links arrive with an internationalised host in its ASCII (punycode) form. Foundation
+        // does that conversion when it parses a URL, so let it convert the pattern the same way.
+        // Where it cannot (before macOS 14 it refuses such a URL), the text is used as typed.
+        if !s.isEmpty, !s.allSatisfy(\.isASCII), let converted = URL(string: "https://" + s)?.host {
+            s = URLText.canonicalHost(converted)
+        }
+        return (s, Int(text.port.dropFirst()))
+    }
+
+    /// The URL begins with the pattern. A pattern that stops inside the host part
+    /// ("https://example.com") must also stop where the link's host does, so that it does not
+    /// match "https://example.com.evil.net/" or "https://example.com@evil.net/".
+    static func prefixMatches(_ pattern: String, url: URL) -> Bool {
+        let parts = URLText(pattern)
+        let stopsInAuthority = !parts.scheme.isEmpty && parts.rest.isEmpty
+        return URLText(url.absoluteString).spellings().contains { subject in
+            guard let found = subject.range(of: pattern, options: [.caseInsensitive, .anchored]) else { return false }
+            guard stopsInAuthority else { return true }
+            let after = subject[found.upperBound...]
+            let remaining = after.prefix { !URLText.endsAuthority($0) }
+            return authorityMayContinue(after: parts, with: remaining)
+        }
+    }
+
+    /// Whether a link whose host part goes on with `remaining` after the pattern's text is still
+    /// the site the pattern names.
+    private static func authorityMayContinue(after pattern: URLText, with remaining: Substring) -> Bool {
+        // An "@" further on means the pattern's text sat in the link's user name, not its host.
+        if remaining.contains("@") { return false }
+        if remaining.isEmpty { return true }
+        // "https://localhost:" asks for any port; a port that is written out must be complete.
+        if !pattern.port.isEmpty { return pattern.port == ":" && remaining.allSatisfy(URLText.isDigit) }
+        // "https://", "https://docs." and "https://me@" ask for any host that starts that way.
+        return pattern.host.isEmpty || pattern.host.hasSuffix(".")
     }
 
     /// `*` matches any run of characters.
-    /// - Pattern with a scheme ("https://*.x.com/*"): matched against the whole URL.
+    /// - Pattern that starts with a scheme ("https://*.x.com/*"): matched against the whole URL.
     /// - Pattern with a slash ("x.com/admin/*"): matched against the URL minus its scheme.
     /// - Otherwise ("*.x.com"): matched against the host only.
+    ///
+    /// The first two are tried against each spelling of the URL (`URLText.spellings`).
     static func wildcardMatches(_ pattern: String, url: URL) -> Bool {
-        let full = url.absoluteString
-        let subject: String
-        if pattern.contains("://") {
-            subject = full
-        } else if pattern.contains("/") {
-            subject = full.range(of: "://").map { String(full[$0.upperBound...]) } ?? full
+        let link = URLText(url.absoluteString)
+        var subjects: [String] = []
+        if !pattern.contains("/") {
+            let host = url.host ?? ""
+            subjects = [host, URLText.canonicalHost(host)]
         } else {
-            subject = url.host ?? ""
+            // "://" after the path has started ("x.com/login?next=https://*") is not a scheme.
+            // Such a pattern is still tried against the whole URL, as it was before the two were
+            // told apart, in case it begins with a wildcard that took in the scheme.
+            if pattern.contains("://") { subjects += link.spellings() }
+            if URLText(pattern).scheme.isEmpty { subjects += link.spellings(withScheme: false) }
         }
         let body = pattern.components(separatedBy: "*")
             .map(NSRegularExpression.escapedPattern(for:))
             .joined(separator: ".*")
-        return RegexSearch.matches("^" + body + "$", in: subject)
+        return subjects.contains { RegexSearch.matches("^" + body + "$", in: $0) }
     }
 }
 
