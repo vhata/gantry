@@ -34,6 +34,13 @@ and include its ID in the commit message.
 - Links arrive through the `kAEGetURL` Apple Event handler registered in
   `applicationWillFinishLaunching`. That is what exposes the sending app;
   `application(_:open:)` only sees local files.
+- A page continued from another device (Handoff) is not a link event. It
+  comes as an `NSUserActivity` of type `NSUserActivityTypeBrowsingWeb` to
+  `application(_:continue:restorationHandler:)`, with the address in
+  `webpageURL`, and Apple's Handoff guide says the default browser gets it
+  only if `Info.plist` lists that type under `NSUserActivityTypes`. Both are in
+  place but have never been exercised with a second device (`TODO.md`, GAN-17),
+  and nothing local can stand in for one: `open <url>` sends the link event.
 - Registering for http and https does not make an app a browser. Terminals,
   automation tools and other link routers register too, and also declare HTML
   document support. Browsers are told apart by declaring the `file` URL scheme

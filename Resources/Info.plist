@@ -24,6 +24,8 @@
             <array><string>http</string><string>https</string></array>
         </dict>
     </array>
+    <key>NSUserActivityTypes</key>
+    <array><string>NSUserActivityTypeBrowsingWeb</string></array>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>

@@ -63,6 +63,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for url in urls { route(url, source: nil) }
     }
 
+    /// A page continued from another device (Handoff). It arrives as a user activity, not as the
+    /// link event above, and only because Info.plist lists the type under NSUserActivityTypes.
+    /// Returning true here stops AppKit showing its own "continuing" window while the page is fetched.
+    func application(_ application: NSApplication, willContinueUserActivityWithType userActivityType: String)
+        -> Bool
+    {
+        userActivityType == NSUserActivityTypeBrowsingWeb
+    }
+
+    /// No app sent this page, so it is routed without a source.
+    func application(
+        _ application: NSApplication, continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        guard userActivity.activityType == NSUserActivityTypeBrowsingWeb else { return false }
+        guard let url = userActivity.webpageURL else {
+            logDropped("a page continued from another device", because: "it carried no address")
+            return false
+        }
+        route(url, source: nil)
+        return true
+    }
+
     private func route(_ original: URL, source: String?) {
         if let rejection = IncomingLink.rejection(for: original) {
             logDropped(original.absoluteString, because: rejection.reason)
