@@ -16,9 +16,9 @@ browser you actually want, based on rules — or asks you with a picker at the m
 ### Download
 
 Builds are published on the [Releases page](https://github.com/vhata/gantry/releases) as
-`Gantry-<version>-<arch>.zip`. If nothing is listed there, or nothing for your Mac's processor
-(`arm64` is Apple silicon), build from source instead. Unzip the download and move `Gantry.app`
-to `/Applications`.
+`Gantry-<version>-universal.zip`. The one download runs on Apple silicon and Intel Macs. If
+nothing is listed there, build from source instead. Unzip the download and move `Gantry.app` to
+`/Applications`.
 
 The app is not notarized by Apple, so macOS refuses to open a downloaded copy the first time.
 Either allow it by hand:
@@ -149,7 +149,7 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
 
     swift build              # debug build
     ./scripts/test.sh        # unit tests for matching, routing, URL cleaning
-    ./scripts/build-app.sh   # release .app in build/
+    ./scripts/build-app.sh   # release .app in build/, for Apple silicon and Intel
     ./scripts/package.sh     # that app zipped for a release, in build/
     ./scripts/format.sh      # reformat the Swift sources
     ./scripts/check.sh       # every check; run before committing
