@@ -3,11 +3,12 @@
 # a browser. None of this is covered by the unit tests, and getting it wrong
 # fails silently: the app just stops being offered as a default browser.
 # Run scripts/build-app.sh first.
+#   scripts/check-bundle.sh [path/to/Gantry.app]    default: build/Gantry.app
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 EXPECTED_ID=net.vhata.gantry
-APP=build/Gantry.app
+APP=${1:-build/Gantry.app}
 PLIST=$APP/Contents/Info.plist
 failed=0
 
@@ -31,6 +32,24 @@ done
 
 doctypes=$(read_plist :CFBundleDocumentTypes)
 grep -q 'public.html' <<<"$doctypes" || fail "public.html document type is not declared"
+
+# The entry that declares public.html must do so as a viewer, which is the
+# role macOS expects of a browser.
+html_role=
+i=0
+while types=$(read_plist ":CFBundleDocumentTypes:$i:LSItemContentTypes"); do
+  if grep -qx '[[:space:]]*public.html' <<<"$types"; then
+    html_role=$(read_plist ":CFBundleDocumentTypes:$i:CFBundleTypeRole")
+    break
+  fi
+  i=$((i + 1))
+done
+[ "$html_role" = Viewer ] || fail "public.html document role is '$html_role', expected 'Viewer'"
+
+# Without this the app gets a Dock icon and a menu bar of its own, and takes
+# focus from the app the link was clicked in.
+agent=$(read_plist :LSUIElement)
+[ "$agent" = true ] || fail "LSUIElement is '$agent', expected 'true'"
 
 exe=$(read_plist :CFBundleExecutable)
 [ -x "$APP/Contents/MacOS/$exe" ] || fail "executable '$exe' is missing from the bundle"

@@ -1,11 +1,17 @@
 #!/bin/bash
-# Builds build/Gantry.app.  `scripts/build-app.sh install` also copies it to
-# /Applications (replacing any previous copy) and launches it.
+# Builds build/Gantry.app.  `scripts/build-app.sh install` also installs it in
+# /Applications and launches it (see scripts/install-app.sh).
+# With GANTRY_WARNINGS_AS_ERRORS=1 a compiler warning fails the release build;
+# scripts/check.sh sets it, a plain build or install does not.
 set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 APP=build/Gantry.app
-swift build -c release
+flags=()
+if [ "${GANTRY_WARNINGS_AS_ERRORS:-}" = 1 ]; then
+  flags=(-Xswiftc -warnings-as-errors)
+fi
+swift build -c release ${flags[@]+"${flags[@]}"}
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -23,10 +29,5 @@ codesign --force --sign - "$APP"
 echo "Built $APP"
 
 if [ "${1:-}" = "install" ]; then
-  DEST=/Applications/Gantry.app
-  pkill -x Gantry 2>/dev/null || true
-  rm -rf "$DEST"
-  cp -R "$APP" "$DEST"
-  open "$DEST"
-  echo "Installed and launched $DEST"
+  exec ./scripts/install-app.sh "$APP"
 fi

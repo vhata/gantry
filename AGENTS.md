@@ -79,7 +79,14 @@ and include its ID in the commit message.
   `GANTRY_CONFIG_DIR=/some/empty/dir build/Gantry.app/Contents/MacOS/Gantry`.
   It still opens the Settings window and a menu-bar icon on the owner's screen.
 - Do not quit or replace the owner's running instance unless asked.
-  `scripts/build-app.sh install` does both.
+  `scripts/build-app.sh install` does both. It stops only the instance
+  running from `/Applications/Gantry.app`, so a build started from `build/`
+  survives it, and it swaps the new copy in only after the copy has succeeded
+  and the old instance has exited.
+- Never try the install logic against `/Applications`.
+  `scripts/test-install.sh` runs `scripts/install-app.sh` against scratch
+  directories with stand-in bundles (`GANTRY_INSTALL_DIR` chooses the
+  directory); extend that instead.
 - Sending a test link through the app opens a real tab in a real browser.
   Use `GANTRY_CONFIG_DIR` for test runs so the owner's settings are not
   touched.
@@ -104,11 +111,14 @@ the first failing step and names it:
    a missing tool fails the gate rather than skipping the step)
 2. Swift formatting (`scripts/format.sh --check`; run `scripts/format.sh` to
    fix it)
-3. a build with compiler warnings treated as errors
-4. the unit tests
-5. the release app bundle
-6. the bundle's contents: identifier, URL schemes, document types, executable,
-   icon and signature
+3. a debug build with compiler warnings treated as errors
+4. the unit tests, with warnings in test code treated as errors, and a
+   minimum number of tests that must run
+5. the install script, tried against scratch directories
+   (`scripts/test-install.sh`)
+6. the release app bundle, with warnings treated as errors
+7. the bundle's contents: identifier, URL schemes, the HTML document type and
+   its viewer role, `LSUIElement`, executable, icon and signature
 
 CI runs this same script on every pull request and every push to `main`
 ([workflow](.github/workflows/ci.yml)), so a red CI run should never be news.
@@ -120,6 +130,17 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   `xcodebuild` is not required.
 - A run that collects no tests fails. Never delete, skip or loosen a test to
   get a change through; report the failure instead.
+- `scripts/minimum-test-count` holds the fewest tests a full run may collect,
+  so that losing a file of tests fails the gate. `test.sh` says when the count
+  has grown past it; raise the number to the new count in the change that
+  adds the tests. Lower it only in a change that removes tests on purpose and
+  says why. A parameterised test counts once, and a run with extra arguments
+  (such as `--filter`) is not held to the minimum.
+- Warnings are errors in the gate, not in everyday builds: `test.sh` always
+  passes `-warnings-as-errors`, and `check.sh` sets
+  `GANTRY_WARNINGS_AS_ERRORS=1` for `build-app.sh`. A plain
+  `scripts/build-app.sh` or `install` still builds with warnings, so a new
+  toolchain's deprecation warning cannot stop the owner installing a fix.
 - Formatting is whatever `swift-format` produces with the settings in
   `.swift-format`. Do not hand-align code or argue with it; change the
   configuration in its own commit if the style should change. The formatter
