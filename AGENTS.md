@@ -63,9 +63,16 @@ and include its ID in the commit message.
   comes as an `NSUserActivity` of type `NSUserActivityTypeBrowsingWeb` to
   `application(_:continue:restorationHandler:)`, with the address in
   `webpageURL`, and Apple's Handoff guide says the default browser gets it
-  only if `Info.plist` lists that type under `NSUserActivityTypes`. Both are in
-  place but have never been exercised with a second device (`TODO.md`, GAN-17),
-  and nothing local can stand in for one: `open <url>` sends the link event.
+  only if `Info.plist` lists that type under `NSUserActivityTypes`. Tried on
+  2026-12-23 from Safari on a second Mac: the Dock showed a Handoff item named
+  Gantry (subrole `AXHandoffDockItem`), and clicking it opened the page in the
+  default action's browser. Being ad-hoc signed did not matter. Nothing local
+  can stand in for a second device: `open <url>` sends the link event.
+- To try Handoff again: both devices need the same Apple account, and a Mac
+  that has just signed in may need Handoff switched off and on before the other
+  sees it. The sending device advertises a page only while someone is using
+  it; a page opened there over ssh is not offered. The Dock item lasts about
+  15 seconds after the sender goes idle.
 - Registering for http and https does not make an app a browser. Terminals,
   automation tools and other link routers register too, and also declare HTML
   document support. Browsers are told apart by declaring the `file` URL scheme

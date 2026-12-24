@@ -236,9 +236,8 @@ a new app, so click **Make Default…** again, then quit and delete the old
   written back as it was until you change that setting in Gantry. The same goes for a single
   entry of `pickerOverrides` or `handoffs` that is not `true` or `false`: it counts as absent
   and stays in the file until you switch that app. If saving fails, Gantry says so.
-- A page continued from another device with Handoff is meant to be routed like a link that
-  no app sent, so rules that list source apps do not apply to it. This has not yet been tried
-  with a second device.
+- A page continued from another device with Handoff is routed like a link that no app sent,
+  so rules that list source apps do not apply to it. The Handoff icon in the Dock shows Gantry.
 - Opening Gantry again while it's running shows Settings.
 
 ## Development

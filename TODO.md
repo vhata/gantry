@@ -16,24 +16,7 @@ commit message.
 
 ## Blocked
 
-### GAN-17 Continuing a page from another device has never been tried
-
-The handler exists: `Info.plist` claims `NSUserActivityTypeBrowsingWeb` and
-`application(_:continue:restorationHandler:)` in
-`Sources/Gantry/AppDelegate.swift` routes the page's address like a link with
-no source app. It follows Apple's Handoff guide and what Safari, Chrome and
-Firefox declare, but no page has been handed to it. Unknown in particular:
-whether macOS offers pages to an ad-hoc signed default browser.
-Blocked by: needs a second device signed in to the owner's Apple account, with
-Handoff switched on at both ends.
-Start: install a build that has the handler and keep Gantry as the default
-browser. Open a web page in Safari on the phone. On the Mac, click the Handoff
-icon that appears at the end of the Dock (or in the Cmd-Tab switcher).
-Done: the page opens through Gantry (the rule's browser, or the picker) and
-this entry is deleted; or it does not (Safari opens it, or nothing does), and
-then the README sentence on continuing a page and the AGENTS.md line are
-corrected to say so, with whatever
-`log show --last 5m --predicate 'process == "Gantry"'` recorded.
+Nothing is blocked.
 
 ## Ready
 
