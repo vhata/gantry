@@ -114,7 +114,8 @@ log naming the pattern.
 
 Targets can be any installed browser, a specific profile of a Chromium-family browser
 (Chrome, Vivaldi, Brave, Edge, Chromium), any other app via **Other App…**, "Ask me", or
-"Default", which follows whatever you set for links without a rule. A "Default" rule is
+"Default", which follows whatever you set for links without a rule. Gantry itself is never a
+target: choosing it is refused, and a target that names it in `config.json` shows the picker. A "Default" rule is
 useful above a broader one: send `maps.google.com` to the default while the rest of
 `google.com` goes to a work profile.
 
@@ -183,6 +184,9 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
   `enabled` may be left out. If part of the file cannot be read, Gantry says which part, skips
   that rule or setting, loads the rest, and keeps a copy of the file as
   `config.unreadable.json` beside it.
+- Bundle identifiers in targets, `pickerOverrides` and `pickerOrder` are matched without regard
+  to case, as macOS does when it looks an app up: `com.google.chrome` is Chrome. The file keeps
+  the spelling it was written with. A rule's source apps are still matched exactly.
 - A file written by a newer Gantry, or by hand, keeps what this one does not understand when
   Settings saves it. Keys it does not know are written back, at the top level and inside rules,
   patterns and actions. An action of a `type` it does not know asks which browser to use, and

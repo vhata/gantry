@@ -142,14 +142,19 @@ private struct ActionPicker: View {
 
     private var choices: [Action] {
         var list = state.options.map { Action.open($0.target) }
-        if case .open = action, !list.contains(action) { list.append(action) }
+        if case .open = shownAction, !list.contains(shownAction) { list.append(shownAction) }
         return list
     }
+
+    /// A saved target whose bundle identifier differs only in case from a listed app selects
+    /// that app's entry rather than appearing as a second one. Nothing is saved until the user
+    /// picks something.
+    private var shownAction: Action { state.listed(action) }
 
     var body: some View {
         LabeledContent(title) {
             HStack {
-                Picker("", selection: $action) {
+                Picker("", selection: Binding(get: { shownAction }, set: { action = $0 })) {
                     Text("Ask me each time").tag(Action.prompt)
                     if allowsFallback {
                         Text(state.name(for: .fallback)).tag(Action.fallback)
@@ -160,7 +165,7 @@ private struct ActionPicker: View {
                 .labelsHidden()
                 .fixedSize()
                 Button("Other App…") {
-                    if let id = AppChooser.chooseApp() { action = .open(Target(bundleID: id)) }
+                    if let id = AppChooser.chooseTarget() { action = .open(Target(bundleID: id)) }
                 }
             }
         }
@@ -413,7 +418,7 @@ private struct BrowsersTab: View {
                             "",
                             isOn: Binding(
                                 get: { state.isShownInPicker(option.target) },
-                                set: { state.config.pickerOverrides[option.target.key] = $0 })
+                                set: { state.setShownInPicker(option.target, $0) })
                         )
                         .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     }
@@ -436,7 +441,7 @@ private struct BrowsersTab: View {
                     .disabled(state.config.pickerOrder.isEmpty)
                     .help("List apps by name, each followed by its profiles")
                 Button("Add App…") {
-                    if let id = AppChooser.chooseApp() { state.addToPicker(bundleID: id) }
+                    if let id = AppChooser.chooseTarget() { state.addToPicker(bundleID: id) }
                 }
                 Button("Rescan") { state.refresh() }
             }

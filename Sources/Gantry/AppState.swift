@@ -61,7 +61,7 @@ final class AppState: ObservableObject {
             // Start out sending everything to whatever the default browser was before us, unless
             // that was another link router (such as this app under its old name).
             if let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!),
-                let id = Bundle(url: current)?.bundleIdentifier, id != BrowserCatalog.ownBundleID,
+                let id = Bundle(url: current)?.bundleIdentifier, !BrowserCatalog.isOwn(id),
                 AppClassifier.looksLikeBrowser(declaredSchemes: BrowserCatalog.declaredSchemes(at: current))
             {
                 fresh.defaultAction = .open(Target(bundleID: id))
@@ -222,7 +222,7 @@ final class AppState: ObservableObject {
         // Apps the user switched on by hand are listed even if they don't look like browsers.
         catalog = BrowserCatalog.options(alsoInclude: config.handAddedBundleIDs)
         let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
-        isDefaultBrowser = current.flatMap { Bundle(url: $0)?.bundleIdentifier } == BrowserCatalog.ownBundleID
+        isDefaultBrowser = current.flatMap { Bundle(url: $0)?.bundleIdentifier }.map(BrowserCatalog.isOwn) ?? false
     }
 
     func makeDefaultBrowser() {
@@ -234,19 +234,45 @@ final class AppState: ObservableObject {
     }
 
     /// Lists an app that wasn't detected as a browser, and shows it in the picker.
+    /// Gantry itself is never added.
     func addToPicker(bundleID: String) {
-        config.pickerOverrides[bundleID] = true
+        guard !BrowserCatalog.isOwn(bundleID) else { return }
+        setShownInPicker(Target(bundleID: bundleID), true)
         refresh()
     }
 
+    /// `pickerOverrides` keys are read without regard to the case of their bundle identifier, so
+    /// a switch saved as `com.google.chrome` applies to Chrome.
     func isShownInPicker(_ target: Target) -> Bool {
-        config.pickerOverrides[target.key] ?? (target.profile == nil)
+        TargetKey.value(for: target.key, in: config.pickerOverrides) ?? (target.profile == nil)
+    }
+
+    /// Changes the switch under the spelling already saved, if there is one, instead of adding a
+    /// second key that differs only in case.
+    func setShownInPicker(_ target: Target, _ shown: Bool) {
+        TargetKey.set(shown, for: target.key, in: &config.pickerOverrides)
+    }
+
+    /// `Config.pickerOrder` with each key spelled the way the installed app spells it, so an
+    /// order saved in another case is still followed. The saved file is not touched.
+    private var savedOrder: [String] {
+        TargetKey.respelled(config.pickerOrder, toMatch: catalog.map(\.id))
+    }
+
+    /// The listed target that `action` points at, spelled the way the installed app spells its
+    /// identifier, so that menus can match it against `options`. Other actions are returned
+    /// unchanged. For display only: the saved action keeps its spelling.
+    func listed(_ action: Action) -> Action {
+        guard case .open(let target) = action,
+            let option = catalog.first(where: { $0.target.isSame(as: target) })
+        else { return action }
+        return .open(option.target)
     }
 
     /// Every browser and profile, in the order the user arranged them (`Config.pickerOrder`).
     var options: [BrowserOption] {
         let byKey = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return PickerOrder.arrange(available: catalog.map(\.id), saved: config.pickerOrder)
+        return PickerOrder.arrange(available: catalog.map(\.id), saved: savedOrder)
             .compactMap { byKey[$0] }
     }
 
@@ -256,7 +282,7 @@ final class AppState: ObservableObject {
 
     /// Saves the order the user dragged the entries into. `keys` are `Target.key`s.
     func setOrder(_ keys: [String]) {
-        config.pickerOrder = PickerOrder.saving(shown: keys, previous: config.pickerOrder)
+        config.pickerOrder = PickerOrder.saving(shown: keys, previous: savedOrder)
     }
 
     /// Goes back to apps by name, each followed by its profiles.
@@ -265,7 +291,7 @@ final class AppState: ObservableObject {
     }
 
     func name(for target: Target) -> String {
-        if let option = options.first(where: { $0.target == target }) { return option.name }
+        if let option = options.first(where: { $0.target.isSame(as: target) }) { return option.name }
         guard let url = BrowserCatalog.appURL(bundleID: target.bundleID) else {
             return "Missing app (\(target.bundleID))"
         }

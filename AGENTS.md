@@ -71,6 +71,10 @@ and include its ID in the commit message.
   through `os.Logger` with `privacy: .public` (see `log` in
   `AppDelegate.swift`), and a link in it goes through `IncomingLink.forLog`
   first so its query string stays out of the log.
+- LaunchServices looks a bundle identifier up without regard to case, so
+  `NET.VHATA.GANTRY` in a hand-edited config launches us. Compare identifiers
+  with `BundleID` and `Target.key`s with `TargetKey` (GantryCore), never `==`
+  or a plain dictionary lookup, and keep the spelling that was saved.
 - The app was called Switchyard until December 2026. Its settings lived in
   `~/Library/Application Support/Switchyard/`; `AppState` copies them to the
   new location on first launch. Keep that migration until old installs are
