@@ -121,29 +121,64 @@ public enum Matcher {
         return pattern.host.isEmpty || pattern.host.hasSuffix(".")
     }
 
-    /// `*` matches any run of characters.
-    /// - Pattern that starts with a scheme ("https://*.x.com/*"): matched against the whole URL.
-    /// - Pattern with a slash ("x.com/admin/*"): matched against the URL minus its scheme.
-    /// - Otherwise ("*.x.com"): matched against the host only.
+    /// `*` matches any run of characters. How far it may run depends on where it is written.
     ///
-    /// The first two are tried against each spelling of the URL (`URLText.spellings`).
+    /// A pattern that is only a host ("*.x.com") is matched against the link's host alone.
+    /// Any other pattern is cut where its host part ends, at the first "/", "?" or "#" after any
+    /// scheme, and so is the link. The part before the cut is matched against the link's host
+    /// part and the part after it against the link's path, query and fragment, so a `*` written
+    /// in the host cannot take in another host and the start of its path: "*.x.com/*" does not
+    /// match "https://evil.net/a.x.com/". Two shapes are let past the cut, as neither can make
+    /// one site pass for another:
+    /// - a host part that is only `*` ("*/admin/*", "https://*/pull/*") names no site, so it
+    ///   stands for any host and may go on into the path;
+    /// - a `*` that is the last character of a pattern with no path ("https://x.com*") runs to
+    ///   the end of the link.
+    ///
+    /// A pattern with a scheme ("https://*.x.com/*", "*://x.com/*") has the scheme matched along
+    /// with the host. Without one the link's scheme is not looked at. Each spelling of the link
+    /// is tried (`URLText.spellingParts`).
     static func wildcardMatches(_ pattern: String, url: URL) -> Bool {
-        let link = URLText(url.absoluteString)
-        var subjects: [String] = []
-        if !pattern.contains("/") {
+        let parts = URLText(pattern)
+        if parts.scheme.isEmpty, parts.rest.isEmpty {
             let host = url.host ?? ""
-            subjects = [host, URLText.canonicalHost(host)]
-        } else {
-            // "://" after the path has started ("x.com/login?next=https://*") is not a scheme.
-            // Such a pattern is still tried against the whole URL, as it was before the two were
-            // told apart, in case it begins with a wildcard that took in the scheme.
-            if pattern.contains("://") { subjects += link.spellings() }
-            if URLText(pattern).scheme.isEmpty { subjects += link.spellings(withScheme: false) }
+            let regex = wildcardRegex(pattern)
+            return [host, URLText.canonicalHost(host)].contains { RegexSearch.matches(regex, in: $0) }
         }
-        let body = pattern.components(separatedBy: "*")
+
+        let authority = parts.userInfo + parts.host + parts.port
+        let anyHost = !authority.isEmpty && authority.allSatisfy { $0 == "*" }
+        let whole = wildcardRegex(pattern)
+        let head = wildcardRegex(parts.scheme + authority)
+        // Nil when the pattern ends in the host part with a `*`, which then covers the rest.
+        let rest = parts.rest.isEmpty && authority.hasSuffix("*") ? nil : wildcardRegex(parts.rest)
+
+        // Which of the link's scheme and nothing the pattern is lined up after. "://" after the
+        // path has started ("x.com/login?next=https://*") is not a scheme, but such a pattern is
+        // still tried from the link's scheme as well, as it was before the two were told apart,
+        // in case it begins with a wildcard that took in the scheme ("http*/login?next=https://*").
+        let fromScheme = pattern.contains("://")
+        let fromHost = parts.scheme.isEmpty
+
+        return URLText(url.absoluteString).spellingParts().contains { link in
+            var starts: [String] = []
+            if fromScheme { starts.append(link.scheme) }
+            if fromHost { starts.append("") }
+            return starts.contains { start in
+                if anyHost { return RegexSearch.matches(whole, in: start + link.authority + link.rest) }
+                guard RegexSearch.matches(head, in: start + link.authority) else { return false }
+                return rest.map { RegexSearch.matches($0, in: link.rest) } ?? true
+            }
+        }
+    }
+
+    /// The anchored regular expression for wildcard text: `*` is any run of characters and
+    /// everything else stands for itself.
+    private static func wildcardRegex(_ text: String) -> String {
+        let body = text.components(separatedBy: "*")
             .map(NSRegularExpression.escapedPattern(for:))
             .joined(separator: ".*")
-        return subjects.contains { RegexSearch.matches("^" + body + "$", in: $0) }
+        return "^" + body + "$"
     }
 }
 

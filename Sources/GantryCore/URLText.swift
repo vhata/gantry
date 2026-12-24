@@ -61,25 +61,37 @@ struct URLText: Equatable {
         return String(s)
     }
 
+    /// One way of writing an address, cut where its host part ends.
+    struct Spelling: Equatable {
+        var scheme: String
+        /// The user, host and port: everything between the scheme and the first "/", "?" or "#".
+        var authority: String
+        var rest: String
+    }
+
     /// Other ways of writing the same address, for patterns that are compared with the URL's
     /// text: as written first, then without the user and the host's trailing dot, then without
     /// the port as well, each also with the "/" that an empty path stands for.
     ///
     /// A pattern is tried against every one, so these only ever add matches.
-    func spellings(withScheme: Bool = true) -> [String] {
-        let start = withScheme ? scheme : ""
+    func spellingParts() -> [Spelling] {
         var bareHost = Substring(host)
         while bareHost.hasSuffix(".") { bareHost.removeLast() }
         let paths = rest.hasPrefix("/") ? [rest] : [rest, "/" + rest]
 
-        var result = [start + userInfo + host + port + rest]
+        var result = [Spelling(scheme: scheme, authority: userInfo + host + port, rest: rest)]
         for path in paths {
-            for candidate in [start + bareHost + port + path, start + bareHost + path]
-            where !result.contains(candidate) {
-                result.append(candidate)
+            for authority in [bareHost + port, String(bareHost)] {
+                let candidate = Spelling(scheme: scheme, authority: authority, rest: path)
+                if !result.contains(candidate) { result.append(candidate) }
             }
         }
         return result
+    }
+
+    /// `spellingParts` as text, with or without the scheme.
+    func spellings(withScheme: Bool = true) -> [String] {
+        spellingParts().map { (withScheme ? $0.scheme : "") + $0.authority + $0.rest }
     }
 
     /// A pattern as typed and, if it holds characters a URL cannot (a space, an accented

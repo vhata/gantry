@@ -83,20 +83,6 @@ the default browser and send it a link.
 Done: the README can say the download was tried on an Intel Mac, or a bug
 found there has its own entry.
 
-### GAN-28 A wildcard that starts with `*` can match in the path of another site
-
-`*` matches any run of characters, `/` included, and a pattern with a path is
-matched against the whole link. So `*.example.com/*` matches
-`https://evil.net/x.example.com/` and `https://evil.net/?.example.com/`: the
-`*` meant for a subdomain takes in another host and the start of its path.
-The README says `*` crosses `/`, but nobody writing `*.example.com/*` means
-that. Left out of GAN-18 because the fix changes what existing wildcard rules
-match (`*/admin/*` relies on the leading `*` covering a whole host).
-Start: `Matcher.wildcardMatches` in `Sources/GantryCore/Router.swift`.
-Done: a `*` in the host part of a pattern cannot cross the first `/`, `?` or
-`#` of the link, patterns such as `*/admin/*` and `*` still match, and the
-README says so, with tests.
-
 ### GAN-37 A slow regex rule writes a log line for every link
 
 A regex rule that runs out of its time budget is treated as not matching and
@@ -109,3 +95,17 @@ Start: the `.overBudget` case in `RegexSearch` in
 Done: a pattern that runs out of time is logged once per launch, with a test,
 and the reason one link logged twice is found and either fixed or written
 down.
+
+### GAN-34 A wildcard `*` in the host can run past an `@`
+
+Left over from GAN-28, which stopped a host `*` crossing `/`, `?` and `#`. The
+host part of a wildcard with a path is still matched against the user name,
+host and port as one piece of text, so `example.*/admin/*` matches
+`https://example.com@evil.net/admin/x`: the `*` takes in `com@evil.net`,
+though the link goes to `evil.net`. Host-only patterns (`example.*`) are not
+affected; they see `url.host`. Patterns such as `*@example.com/*` name a user
+on purpose and must keep working.
+Start: `Matcher.wildcardMatches` in `Sources/GantryCore/Router.swift` and
+`URLText.spellingParts`.
+Done: a `*` in the host of a pattern that has no `@` cannot match across the
+`@` of a link, with tests, and the README says so.
