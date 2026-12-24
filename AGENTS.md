@@ -66,11 +66,18 @@ and include its ID in the commit message.
   `spotify://`. WhatsApp for Mac is `net.whatsapp.WhatsApp` and registers
   `whatsapp:`; only `whatsapp://send?phone=…&text=…` is mapped.
 - `NSLog` lines are recorded in the unified log as `<private>`, so `log show`
-  and Console cannot read them; they are readable only on stderr, when the
-  binary is run from a shell. A line someone must be able to find later goes
-  through `os.Logger` with `privacy: .public` (see `log` in
-  `AppDelegate.swift`), and a link in it goes through `IncomingLink.forLog`
-  first so its query string stays out of the log.
+  and Console cannot read them. `os.Logger` with `privacy: .public` is
+  readable there but writes nothing to stderr. So every line goes through
+  `log` in `Sources/Gantry/Log.swift`, which does both: the system log
+  always, and stderr unless that is `/dev/null` (as it is when the system
+  starts the app). GantryCore cannot import `os`; it calls `CoreLog.write`,
+  which `main.swift` points at `log` before anything else runs and which
+  goes to stderr in tests. `scripts/check-logging.sh` fails the gate on any
+  `NSLog` under `Sources/`.
+- Log lines are public and outlive the link. A link in one goes through
+  `IncomingLink.forLog` first, so its query string, fragment and login stay
+  out. Do not quote values from `config.json`; name the setting or the rule
+  instead. The README has the `log show` command that lists them.
 - LaunchServices looks a bundle identifier up without regard to case, so
   `NET.VHATA.GANTRY` in a hand-edited config launches us. Compare identifiers
   with `BundleID` and `Target.key`s with `TargetKey` (GantryCore), never `==`
@@ -134,16 +141,17 @@ the first failing step and names it:
 
 1. `shellcheck` over `scripts/` (install it with `brew install shellcheck`;
    a missing tool fails the gate rather than skipping the step)
-2. Swift formatting (`scripts/format.sh --check`; run `scripts/format.sh` to
+2. no `NSLog` calls under `Sources/` (`scripts/check-logging.sh`)
+3. Swift formatting (`scripts/format.sh --check`; run `scripts/format.sh` to
    fix it)
-3. a debug build with compiler warnings treated as errors
-4. the unit tests, with warnings in test code treated as errors, and a
+4. a debug build with compiler warnings treated as errors
+5. the unit tests, with warnings in test code treated as errors, and a
    minimum number of tests that must run
-5. the install script, tried against scratch directories
+6. the install script, tried against scratch directories
    (`scripts/test-install.sh`)
-6. the release app bundle, built once for arm64 and once for x86_64 and
+7. the release app bundle, built once for arm64 and once for x86_64 and
    joined, with warnings treated as errors in both
-7. the bundle's contents: identifier, URL schemes, the HTML document type and
+8. the bundle's contents: identifier, URL schemes, the HTML document type and
    its viewer role, `LSUIElement`, executable, an arm64 and an x86_64 slice
    that each start on the macOS in `LSMinimumSystemVersion`, icon and
    signature

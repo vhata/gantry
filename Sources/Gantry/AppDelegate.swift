@@ -1,6 +1,5 @@
 import AppKit
 import GantryCore
-import os
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let state = AppState()
@@ -99,9 +98,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let url = plan.url
         // A desktop app takes its own links when no rule claims them; if it isn't installed the
         // link is routed as usual.
-        if let handoff = plan.handoff, HandoffLauncher.open(handoff) { return }
-        let resolution = plan.resolution
-        var note: String?
+        if let handoff = plan.handoff {
+            let name = handoff.app.title
+            let started = HandoffLauncher.open(handoff) { [weak self] error in
+                guard let self, let error else { return }
+                // The app was found but did not take the link: route it as if there were no handoff.
+                log(
+                    "\(name) failed to open \(IncomingLink.forLog(url.absoluteString)): "
+                        + "\(error.localizedDescription). Routing it as usual.")
+                self.deliver(url, plan.resolution, note: "\(name) could not open this link.")
+            }
+            if started { return }
+        }
+        deliver(url, plan.resolution)
+    }
+
+    /// Sends the link where the rules or the default say: to a browser, or to the picker.
+    /// `note` is shown in the picker if the link ends up there.
+    private func deliver(_ url: URL, _ resolution: Resolution, note: String? = nil) {
+        var note = note
         if case .open(let target) = resolution.action {
             let name = state.name(for: target)
             let started = Launcher.open(url, target: target) { [weak self] error in
@@ -277,19 +292,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         NSApp.mainMenu = main
     }
-}
-
-/// Writes a line to the system log, readable there. NSLog will not do: the unified log records
-/// every NSLog line as `<private>`, so a search for it finds nothing.
-private let linkLog = Logger(subsystem: "net.vhata.gantry", category: "links")
-
-private func log(_ message: String) {
-    linkLog.notice("Gantry: \(message, privacy: .public)")
-}
-
-/// Every link that ends up nowhere is logged through here, so `log show` can answer "where did
-/// my link go?" with one search for "dropped". The link is logged without its query, fragment
-/// or login (`IncomingLink.forLog`), because those can carry sign-in tokens.
-private func logDropped(_ link: String, because reason: String) {
-    log("dropped \(IncomingLink.forLog(link)): \(reason)")
 }

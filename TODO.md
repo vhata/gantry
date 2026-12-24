@@ -89,21 +89,6 @@ the default browser and send it a link.
 Done: the README can say the download was tried on an Intel Mac, or a bug
 found there has its own entry.
 
-### GAN-24 Most log lines cannot be read in the system log
-
-The unified log records `NSLog` output as `<private>`. Only the dropped-link
-lines in `AppDelegate.swift` use `os.Logger`; every other line (config reload
-and save failures, handoff launch failures, a regex that ran out of time,
-set-default failures) is invisible in Console and `log show`. A handoff whose
-app was found but failed to launch is also still only logged, not offered
-again. Several of those calls build the NSLog format string by interpolation,
-so a `%` in an error message is read as a format specifier.
-Start: `grep -rn NSLog Sources/`; move the `log` helper out of
-`AppDelegate.swift` so both targets can use it (GantryCore imports only
-Foundation, so it needs a hook the app sets).
-Done: no `NSLog` remains, each line is readable with `log show`, and no link
-or file content is logged that should not be.
-
 ### GAN-28 A wildcard that starts with `*` can match in the path of another site
 
 `*` matches any run of characters, `/` included, and a pattern with a path is
