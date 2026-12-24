@@ -1,7 +1,12 @@
-# Gantry
+<h1 align="center">
+  <img src="docs/images/gantry.png" width="80" alt=""><br>
+  Gantry
+</h1>
 
-A small menu-bar app that registers as your default browser and forwards each link to the
-browser you actually want, based on rules — or asks you with a picker at the mouse pointer.
+Gantry is a macOS menu-bar app that acts as your default browser. Set rules to open links
+in a particular browser or profile, or choose one from a picker at your mouse pointer.
+For example, Gantry can open GitHub links from Slack in Chrome and ask you which browser
+to use for all other GitHub links.
 
 <p align="center">
   <img src="docs/images/picker.png" width="320" alt="The picker offering four browsers for a github.com link">

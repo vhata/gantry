@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
+     role="img" aria-labelledby="title">
+  <title id="title">Gantry — one link branches into two routes</title>
+  <defs>
+    <linearGradient id="tile" x2=".25" y2="1">
+      <stop stop-color="#24ab99"/>
+      <stop offset="1" stop-color="#104d6c"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="246" height="246" rx="58" fill="url(#tile)"/>
+  <rect x="7" y="7" width="242" height="242" rx="56" fill="none"
+        stroke="#acffef" stroke-opacity=".32" stroke-width="4"/>
+  <g fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M128 180v-29q0-27-21-48L70 66m58 85q0-27 21-48l37-37"/>
+    <path d="M65 108V61h47m32 0h47v47"/>
+  </g>
+  <circle cx="128" cy="189" r="22" fill="#fff"/>
+</svg>
