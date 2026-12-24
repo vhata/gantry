@@ -103,20 +103,6 @@ Done: a `*` in the host part of a pattern cannot cross the first `/`, `?` or
 `#` of the link, patterns such as `*/admin/*` and `*` still match, and the
 README says so, with tests.
 
-### GAN-29 Tidy up after duplicate ids and hand-added apps
-
-Left over from GAN-19.
-- Rules that share an id get new ids in `AppState` each time the file is
-  read, so until the next save the ids change on every reload. A rule open in
-  the editor at that moment is then reported as deleted. Doing this while
-  decoding, and saving straight away, would settle it.
-- `Config.handAddedBundleIDs` is no longer used by the app, which lists apps
-  through `HandAddedApps` instead.
-Start: `Config.init(from:)` in `Sources/GantryCore/Models.swift`;
-`AppState.taken(from:)`; `Sources/GantryCore/UniqueIDs.swift`.
-Done: a file with duplicate ids keeps the same ids in memory across reloads,
-and nothing unused is left behind.
-
 ### GAN-37 A slow regex rule writes a log line for every link
 
 A regex rule that runs out of its time budget is treated as not matching and

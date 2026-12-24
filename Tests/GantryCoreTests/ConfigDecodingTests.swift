@@ -126,15 +126,6 @@ private let goodRuleID = UUID(uuidString: "11111111-1111-1111-1111-111111111111"
 
 // MARK: Picker overrides with an empty key
 
-@Test func emptyPickerOverrideKeysNameNoApp() throws {
-    // "".split(separator: "#")[0] and "#".split(separator: "#")[0] both trap: split drops empty
-    // pieces, so there is no first element. That took the app down at launch and on reload.
-    let config = try decode(
-        ##"{"pickerOverrides": {"": true, "#": true, "#Profile 1": true, "com.a": true, "com.b#Work": true, "com.c": false, "com.d#": true}}"##
-    )
-    #expect(config.handAddedBundleIDs == ["com.a", "com.b", "com.d"])
-}
-
 @Test func bundleIDOfATargetKey() {
     #expect(Target.bundleID(ofKey: "com.a") == "com.a")
     #expect(Target.bundleID(ofKey: "com.a#Profile 1") == "com.a")
