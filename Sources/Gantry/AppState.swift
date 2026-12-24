@@ -212,8 +212,7 @@ final class AppState: ObservableObject {
             "Some of config.json could not be read",
             lines.joined(separator: "\n")
                 + "\n\nEverything else was loaded. Fix the file and it is picked up straight away. "
-                + "A rule that could not be read stays in the file as it is. A setting that could not "
-                + "be read uses its default, and stays in the file as it is until you change it in Gantry."
+                + "A setting left at its default stays in the file as it is until you change it in Gantry."
                 + copySentence(copyKept)
         )
     }

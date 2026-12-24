@@ -414,7 +414,9 @@ public struct Config: Codable, Equatable, Sendable {
                     switches[name] = on
                 } else {
                     unreadEntries[name] = value
-                    problems?.add("\"\(key.stringValue)\" entry \"\(name)\" is not true or false and was ignored.")
+                    problems?.add(
+                        "\"\(key.stringValue)\" entry \"\(name)\" is not true or false. "
+                            + "It is not used and stays in the file.")
                 }
             }
             return (switches, unreadEntries, all.unread.map { AsRead(value: [:], json: $0) })
@@ -437,7 +439,8 @@ public struct Config: Codable, Equatable, Sendable {
             case .failure(let error):
                 unreadRules.append(UnreadRule(json: entry.json, after: rules.map(\.id)))
                 problems?.add(
-                    "Rule \(index + 1) could not be read and was skipped (\(describe(error, outerPath: 2))).")
+                    "Rule \(index + 1) could not be read (\(describe(error, outerPath: 2))). "
+                        + "It is not used and stays in the file.")
             }
         }
         let overrides = readSwitches(.pickerOverrides)

@@ -52,21 +52,6 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-36 Problem sentences say "skipped" and "ignored" for what is kept
-
-A rule, setting or switch entry in `config.json` that cannot be read now
-stays in the file through a save. The sentences `Config.init(from:)` reports
-still say a rule "was skipped" and a `pickerOverrides` or `handoffs` entry
-"was ignored", which reads as if it were dropped. The alert that lists them
-(`partlyReadNotice` in `Sources/Gantry/AppState.swift`) ends by saying what
-is kept, so this is wording only.
-Start: the `problems?.add` calls in `Config.init(from:)` in
-`Sources/GantryCore/Models.swift`. `problemsReadAsSentences` in
-`Tests/GantryCoreTests/ConfigDecodingTests.swift` pins the present wording,
-so changing it means changing that test's expectation on purpose.
-Done: each sentence says the rule or entry was not used and stays in the
-file, and the test expects the new wording.
-
 ### GAN-31 The release has never been run on an Intel Mac
 
 `scripts/build-app.sh` builds a universal app, and `check-bundle.sh` checks

@@ -270,10 +270,11 @@ private func scratchDirectory() throws -> URL {
     #expect(
         try Config.load(from: Data(json.utf8)).problems == [
             #""promptModifier" could not be read and was left at its default (unrecognised value)."#,
-            #"Rule 1 could not be read and was skipped ("bundleID" is missing in action)."#,
-            #"Rule 2 could not be read and was skipped (unrecognised value in patterns, item 1, kind)."#,
-            #"Rule 3 could not be read and was skipped (wrong kind of value in enabled)."#,
-            #""handoffs" entry "discord" is not true or false and was ignored."#,
+            #"Rule 1 could not be read ("bundleID" is missing in action). It is not used and stays in the file."#,
+            #"Rule 2 could not be read (unrecognised value in patterns, item 1, kind). "#
+                + "It is not used and stays in the file.",
+            #"Rule 3 could not be read (wrong kind of value in enabled). It is not used and stays in the file."#,
+            #""handoffs" entry "discord" is not true or false. It is not used and stays in the file."#,
         ])
 }
 

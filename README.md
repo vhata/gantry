@@ -205,8 +205,8 @@ a new app, so click **Make Default…** again, then quit and delete the old
   minus button beside it takes it out again.
 - Settings live in `~/Library/Application Support/Gantry/config.json`. Edits to the file are
   picked up while Gantry runs. A rule can be written with only the fields it needs; `id` and
-  `enabled` may be left out. If part of the file cannot be read, Gantry says which part, skips
-  that rule or setting, loads the rest, and keeps a copy of the file as
+  `enabled` may be left out. If part of the file cannot be read, Gantry says which part, leaves
+  that rule or setting unused and in the file, loads the rest, and keeps a copy of the file as
   `config.unreadable.json` beside it. If a rule changes or disappears in the file while it is
   open in the rule editor, saving asks which version to keep. Rules that share an `id` are
   given new ones when the file is read, the same ones each time, and the file gets them at the
