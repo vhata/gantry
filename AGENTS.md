@@ -100,6 +100,9 @@ and include its ID in the commit message.
 - Run a build against scratch settings with
   `GANTRY_CONFIG_DIR=/some/empty/dir build/Gantry.app/Contents/MacOS/Gantry`.
   It still opens the Settings window and a menu-bar icon on the owner's screen.
+  Such a run ignores the old Switchyard settings. To try the copy from them,
+  also set `GANTRY_LEGACY_CONFIG_DIR` to a scratch directory holding a
+  `config.json`.
 - Do not quit or replace the owner's running instance unless asked.
   `scripts/build-app.sh install` does both. It stops only the instance
   running from `/Applications/Gantry.app`, so a build started from `build/`

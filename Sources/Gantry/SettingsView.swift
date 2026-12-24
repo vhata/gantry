@@ -177,7 +177,14 @@ private struct ActionPicker: View {
 private struct RulesTab: View {
     @EnvironmentObject var state: AppState
     @State private var selection: Rule.ID?
-    @State private var editing: Rule?
+    @State private var editing: Editing?
+
+    /// The copy of a rule that the editor works on. `opened` is nil for a rule being added.
+    private struct Editing: Identifiable {
+        let rule: Rule
+        let opened: Rule?
+        var id: Rule.ID { rule.id }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -205,7 +212,7 @@ private struct RulesTab: View {
             Divider()
             HStack {
                 Button {
-                    editing = Rule()
+                    editing = Editing(rule: Rule(), opened: nil)
                 } label: {
                     Image(systemName: "plus")
                 }
@@ -223,13 +230,9 @@ private struct RulesTab: View {
             }
             .padding(10)
         }
-        .sheet(item: $editing) { rule in
-            RuleEditor(rule: rule) { saved in
-                if let index = state.config.rules.firstIndex(where: { $0.id == saved.id }) {
-                    state.config.rules[index] = saved
-                } else {
-                    state.config.rules.append(saved)
-                }
+        .sheet(item: $editing) { editing in
+            RuleEditor(rule: editing.rule, opened: editing.opened) { saved in
+                state.config.rules = RuleEdit.saving(saved, into: state.config.rules)
                 selection = saved.id
             }
             .environmentObject(state)
@@ -237,7 +240,7 @@ private struct RulesTab: View {
     }
 
     private func edit(_ id: Rule.ID) {
-        editing = state.config.rules.first { $0.id == id }
+        editing = state.config.rules.first { $0.id == id }.map { Editing(rule: $0, opened: $0) }
     }
 
     private func delete(_ id: Rule.ID) {
@@ -280,7 +283,13 @@ private struct RuleEditor: View {
     @EnvironmentObject var state: AppState
     @Environment(\.dismiss) private var dismiss
     @State var rule: Rule
+    /// The rule as it was when the editor opened, or nil for a new one. config.json can be
+    /// reloaded while the editor is open, and this is how saving notices.
+    let opened: Rule?
     let onSave: (Rule) -> Void
+    /// What saving found, kept after the alert closes so its wording does not change on the way out.
+    @State private var conflict: RuleEdit.Conflict?
+    @State private var isAskingAboutConflict = false
 
     private var filledPatterns: [URLPattern] {
         rule.patterns.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -360,6 +369,24 @@ private struct RuleEditor: View {
         }
         .frame(width: 600, height: 520)
         .onAppear { if rule.patterns.isEmpty && rule.sourceApps.isEmpty { rule.patterns = [URLPattern()] } }
+        .alert(
+            conflict == .deleted
+                ? "This rule was deleted from config.json while you were editing it."
+                : "This rule was changed in config.json while you were editing it.",
+            isPresented: $isAskingAboutConflict
+        ) {
+            Button(conflict == .deleted ? "Add It Back" : "Replace It") {
+                onSave(cleaned)
+                dismiss()
+            }
+            Button("Discard My Changes", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
+        } message: {
+            Text(
+                conflict == .deleted
+                    ? "Saving adds it back as you have it here, at the end of the list."
+                    : "Saving replaces that change with the rule as you have it here.")
+        }
     }
 
     private var runningApps: [(id: String, name: String)] {
@@ -376,7 +403,8 @@ private struct RuleEditor: View {
         if !rule.sourceApps.contains(id) { rule.sourceApps.append(id) }
     }
 
-    private func save() {
+    /// The rule as it will be saved: blank patterns dropped, and a name made up if there is none.
+    private var cleaned: Rule {
         var saved = rule
         saved.patterns = filledPatterns.map {
             URLPattern(id: $0.id, kind: $0.kind, value: $0.value.trimmingCharacters(in: .whitespaces))
@@ -387,6 +415,17 @@ private struct RuleEditor: View {
                 saved.patterns.first?.value
                 ?? saved.sourceApps.first.map { "From " + state.name(for: Target(bundleID: $0)) }
                 ?? "Rule"
+        }
+        return saved
+    }
+
+    private func save() {
+        let saved = cleaned
+        // Asking here rather than closing the editor when the file changes keeps what was typed.
+        if let found = RuleEdit.conflict(opened: opened, saving: saved, in: state.config.rules) {
+            conflict = found
+            isAskingAboutConflict = true
+            return
         }
         onSave(saved)
         dismiss()
@@ -413,6 +452,17 @@ private struct BrowsersTab: View {
                         if let index = shown.firstIndex(of: option.id), index < 9 {
                             Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 .help("Press \(index + 1) in the picker to choose this entry")
+                        }
+                        if option.target.profile == nil, BundleID.contains(option.target.bundleID, in: state.handAdded)
+                        {
+                            // Switching an added app off keeps it listed, so this is the way out.
+                            Button {
+                                state.removeFromPicker(bundleID: option.target.bundleID)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove \(option.name) from this list. It was added with Add App…")
                         }
                         Toggle(
                             "",

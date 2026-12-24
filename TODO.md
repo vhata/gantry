@@ -52,20 +52,6 @@ exercised against a real quarantined download.
 Done: a release has a downloadable build, and the README's first-launch
 steps match what macOS shows for it.
 
-### GAN-19 Settings and the file on disk can disagree
-
-Found by code review, reasoned.
-- Saving the rule editor after the file changed on disk overwrites the outside
-  edit to that rule, or re-adds a rule deleted on disk.
-- Rules with duplicate ids load, and edits then land on the first one.
-- Switching off an app that was added by hand removes it from the list, with
-  no way to switch it back on.
-- After settings are copied from Switchyard, Settings does not open, so
-  nothing prompts the user to make Gantry the default browser.
-Start: `RulesTab` and `RuleEditor` in `Sources/Gantry/SettingsView.swift`;
-`AppState`.
-Done: each case is handled or deliberately documented.
-
 ### GAN-30 Saving replaces a setting whose value this build cannot read
 
 Left over from GAN-22, which made a save keep unknown keys, unknown action
@@ -147,3 +133,17 @@ Start: `Sources/GantryCore/Router.swift`, `Sources/GantryCore/Handoff.swift`,
 `menuNeedsUpdate` in `Sources/Gantry/AppDelegate.swift`.
 Done: each uses `BundleID` or `Target.isSame(as:)`, with tests for the two in
 GantryCore, and the README line saying source apps are matched exactly goes.
+
+### GAN-29 Tidy up after duplicate ids and hand-added apps
+
+Left over from GAN-19.
+- Rules that share an id get new ids in `AppState` each time the file is
+  read, so until the next save the ids change on every reload. A rule open in
+  the editor at that moment is then reported as deleted. Doing this while
+  decoding, and saving straight away, would settle it.
+- `Config.handAddedBundleIDs` is no longer used by the app, which lists apps
+  through `HandAddedApps` instead.
+Start: `Config.init(from:)` in `Sources/GantryCore/Models.swift`;
+`AppState.taken(from:)`; `Sources/GantryCore/UniqueIDs.swift`.
+Done: a file with duplicate ids keeps the same ids in memory across reloads,
+and nothing unused is left behind.

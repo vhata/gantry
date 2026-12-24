@@ -8,6 +8,11 @@ final class AppState: ObservableObject {
     /// Installed browsers and profiles as last scanned: apps by name, each followed by its profiles.
     @Published private(set) var catalog: [BrowserOption] = []
     @Published private(set) var isDefaultBrowser = false
+    /// Bundle IDs of listed apps that were not detected as browsers, so are there only because
+    /// the user added them. These can be removed from the list again.
+    @Published private(set) var handAdded: Set<String> = []
+    /// True on the launch that should open Settings unasked, because the user has to make Gantry
+    /// the default browser: there were no settings yet, or they were just copied from Switchyard.
     let isFirstRun: Bool
 
     /// Bytes of config.json as we last read or wrote them, to tell outside edits from our own saves.
@@ -30,28 +35,48 @@ final class AppState: ObservableObject {
         return directory.appendingPathComponent("config.json")
     }()
 
-    /// Where settings lived when the app was called Switchyard.
-    private static let legacyConfigURL = FileManager.default
-        .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Switchyard/config.json")
+    /// Where settings lived when the app was called Switchyard. A test run (`GANTRY_CONFIG_DIR`)
+    /// has no old settings unless `GANTRY_LEGACY_CONFIG_DIR` names a directory to copy from, so
+    /// that it never reads the real ones.
+    private static let legacyConfigURL: URL? = {
+        let environment = ProcessInfo.processInfo.environment
+        if let directory = environment["GANTRY_LEGACY_CONFIG_DIR"] {
+            return URL(fileURLWithPath: directory).appendingPathComponent("config.json")
+        }
+        guard environment["GANTRY_CONFIG_DIR"] == nil else { return nil }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Switchyard/config.json")
+    }()
 
-    /// Copies settings from the old location the first time the renamed app runs.
-    private static func migrateLegacyConfig() {
-        let fm = FileManager.default
-        guard ProcessInfo.processInfo.environment["GANTRY_CONFIG_DIR"] == nil,
-            !fm.fileExists(atPath: configURL.path), fm.fileExists(atPath: legacyConfigURL.path)
-        else { return }
+    /// Copies settings from the old location the first time the renamed app runs. Returns
+    /// whether it did.
+    private static func migrateLegacyConfig() -> Bool {
+        guard let legacy = legacyConfigURL else { return false }
         do {
-            try fm.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try fm.copyItem(at: legacyConfigURL, to: configURL)
-            NSLog("Gantry: copied settings from \(legacyConfigURL.path)")
+            guard try LegacySettings.copy(from: legacy, to: configURL) else { return false }
+            NSLog("%@", "Gantry: copied settings from \(legacy.path)")
+            return true
         } catch {
-            NSLog("Gantry: could not copy old settings: \(error.localizedDescription)")
+            NSLog("%@", "Gantry: could not copy old settings: \(error.localizedDescription)")
+            return false
         }
     }
 
+    /// The settings as read from the file, made safe to edit: Settings finds rules by id, so
+    /// rules that share one get new ids here. The file keeps its ids until the next save.
+    private static func taken(from loaded: Config) -> Config {
+        var config = loaded
+        config.rules = UniqueIDs.rules(loaded.rules)
+        if config.rules != loaded.rules {
+            NSLog("%@", "Gantry: config.json has rules or patterns that share an id; the later ones were given new ids")
+        }
+        return config
+    }
+
     init() {
-        Self.migrateLegacyConfig()
+        // macOS sees the renamed app as a new one, so after a copy the user has to make it the
+        // default browser again, as on a first run.
+        let copiedOldSettings = Self.migrateLegacyConfig()
         let url = Self.configURL
         var notice: (headline: String, details: String)?
         switch ConfigFile.read(at: url) {
@@ -69,15 +94,15 @@ final class AppState: ObservableObject {
             config = fresh
             save()
         case .loaded(let load, let data):
-            isFirstRun = false
-            config = load.config
+            isFirstRun = copiedOldSettings
+            config = Self.taken(from: load.config)
             lastSeenData = data
             if !load.problems.isEmpty {
                 notice = Self.partlyReadNotice(load.problems, copyKept: Self.keepCopy(of: data))
             }
         case .unreadable(let reason, let data):
-            // Something is there, so this is not a first run and the file is not ours to replace.
-            isFirstRun = false
+            // Something is there, so the file is not ours to replace.
+            isFirstRun = copiedOldSettings
             config = Config()
             lastSeenData = data
             if let data {
@@ -128,9 +153,10 @@ final class AppState: ObservableObject {
                 let notice = Self.partlyReadNotice(load.problems, copyKept: Self.keepCopy(of: data))
                 tellUser(notice.headline, notice.details)
             }
-            guard load.config != config else { return }
+            let loaded = Self.taken(from: load.config)
+            guard loaded != config else { return }
             isReloading = true
-            config = load.config
+            config = loaded
             isReloading = false
             NSLog("Gantry: reloaded config.json after an outside change")
             refresh()
@@ -219,8 +245,12 @@ final class AppState: ObservableObject {
 
     /// Re-scan installed browsers/profiles and the system default-browser setting.
     func refresh() {
-        // Apps the user switched on by hand are listed even if they don't look like browsers.
-        catalog = BrowserCatalog.options(alsoInclude: config.handAddedBundleIDs)
+        // Apps the user added are listed even if they don't look like browsers, and stay listed
+        // when switched off.
+        catalog = BrowserCatalog.options(alsoInclude: HandAddedApps.candidates(in: config.pickerOverrides))
+        handAdded = HandAddedApps.listedOnlyByHand(
+            overrides: config.pickerOverrides,
+            detected: Set(BrowserCatalog.installedBrowsers().map(\.bundleID)))
         let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
         isDefaultBrowser = current.flatMap { Bundle(url: $0)?.bundleIdentifier }.map(BrowserCatalog.isOwn) ?? false
     }
@@ -238,6 +268,12 @@ final class AppState: ObservableObject {
     func addToPicker(bundleID: String) {
         guard !BrowserCatalog.isOwn(bundleID) else { return }
         setShownInPicker(Target(bundleID: bundleID), true)
+        refresh()
+    }
+
+    /// Takes an app added with `addToPicker` off the list again. Rules that open it still work.
+    func removeFromPicker(bundleID: String) {
+        config.pickerOverrides = HandAddedApps.removing(bundleID, from: config.pickerOverrides)
         refresh()
     }
 
