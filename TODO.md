@@ -4,7 +4,9 @@ Follow-ups, bugs and deferred pieces found during other work.
 
 Each entry has an id, what it is, a starting point, and what finished looks
 like. Entries that cannot be started yet carry a `Blocked by:` line naming what
-would unblock them.
+would unblock them. Ids were `SY-n` while the app was called Switchyard; the
+numbering carries on from there, so `SY-8` in an old commit and `GAN-8` are the
+same sequence.
 
 **If you are an agent working here:** before you stop to ask a question, check
 whether it belongs in this file instead. Write the entry with its `Blocked by:`
@@ -18,7 +20,7 @@ Nothing blocked.
 
 ## Ready
 
-### SY-10 Downloadable release
+### GAN-10 Downloadable release
 
 The app can only be built from source. A notarized build needs a paid Apple
 Developer account, which the owner has ruled out. An ad-hoc signed build can
@@ -29,7 +31,7 @@ zip and attach it to a GitHub release.
 Done: a release has a downloadable build, and the README explains the
 first-launch step.
 
-### SY-12 A bad value in config.json discards every rule or crashes the app
+### GAN-12 A bad value in config.json discards every rule or crashes the app
 
 Found by code review, demonstrated with tests.
 - Only top-level keys tolerate absence. A rule without `id` or `enabled`, a
@@ -50,7 +52,7 @@ Done: one bad rule or field costs at most that rule, never the file; nothing
 in `config.json` can crash the app; the user is told when settings could not
 be read; tests cover each case above.
 
-### SY-13 Links can be lost without a trace
+### GAN-13 Links can be lost without a trace
 
 Found by code review; the picker part was also seen on screen.
 - The picker closes whenever it loses focus, and the link is discarded. With
@@ -68,7 +70,7 @@ Start: `PickerController` in `Sources/Gantry/Picker.swift`; `route` and
 Done: every link either opens somewhere, or is offered again, or is logged
 with the reason it was dropped.
 
-### SY-14 A slow regex rule can freeze the app
+### GAN-14 A slow regex rule can freeze the app
 
 Found by code review, demonstrated: a rule such as
 `^https://(\w+\.?)+\.corp\.example\.com/` takes seconds on a 28-character
@@ -79,7 +81,7 @@ Done: compiled patterns are reused, and a pathological pattern cannot block
 link handling for more than a moment (a length cap on the matched text, a
 time budget, or matching off the main thread), with a test.
 
-### SY-15 Bundle identifiers are compared case-sensitively
+### GAN-15 Bundle identifiers are compared case-sensitively
 
 Found by code review. LaunchServices resolves bundle identifiers without
 regard to case, but the code compares them exactly. A hand-edited target
@@ -91,7 +93,7 @@ Start: `Launcher.open`, `supportsProfiles` and `ownBundleID` in
 Done: identifiers are compared case-insensitively everywhere, Gantry can never
 be its own target, and choosing it in Settings is refused.
 
-### SY-16 Rules never see tracking parameters, but "Try a link" does
+### GAN-16 Rules never see tracking parameters, but "Try a link" does
 
 Found by code review, demonstrated. Tracking parameters are stripped before
 rules run, so a rule on `utm_source=newsletter` never matches a real link,
@@ -101,7 +103,7 @@ Start: `route` in `Sources/Gantry/AppDelegate.swift` and `testVerdict` in
 Done: the tester and real routing agree, the README says which form of the
 link rules see, and a test pins the order.
 
-### SY-17 Pages handed off from another device are ignored
+### GAN-17 Pages handed off from another device are ignored
 
 Found by code review, not demonstrated. The default browser receives a page
 continued from a phone or another Mac as an `NSUserActivityTypeBrowsingWeb`
@@ -112,7 +114,7 @@ Start: `application(_:continue:restorationHandler:)` in
 Done: continuing a web page from another device routes it like any link, or
 the limitation is confirmed and documented.
 
-### SY-18 Pattern edge cases disagree with the README
+### GAN-18 Pattern edge cases disagree with the README
 
 Found by code review, each demonstrated.
 - "URL starts with `https://example.com`" also matches
@@ -130,7 +132,7 @@ Start: `Matcher` in `Sources/GantryCore/Router.swift`.
 Done: each case either behaves as the README says or the README says
 otherwise, with tests.
 
-### SY-19 Settings and the file on disk can disagree
+### GAN-19 Settings and the file on disk can disagree
 
 Found by code review, reasoned.
 - Saving the rule editor after the file changed on disk overwrites the outside
@@ -144,7 +146,7 @@ Start: `RulesTab` and `RuleEditor` in `Sources/Gantry/SettingsView.swift`;
 `AppState`.
 Done: each case is handled or deliberately documented.
 
-### SY-20 Gaps in the check gate and the install script
+### GAN-20 Gaps in the check gate and the install script
 
 Found by code review, read from the scripts.
 - Warnings are errors only for the debug build of the app, not for test code
@@ -159,7 +161,7 @@ Found by code review, read from the scripts.
 Start: the scripts named above.
 Done: each gap is closed or recorded here as accepted.
 
-### SY-21 WhatsApp links open in a browser
+### GAN-21 WhatsApp links open in a browser
 
 `wa.me/<number>` and `api.whatsapp.com/send?phone=<number>` links open a web
 page that then asks to open WhatsApp. They map onto
