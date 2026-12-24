@@ -128,11 +128,96 @@ private func rewritten(_ s: String) -> String? { HandoffRewriter.handoff(for: u(
     }
 }
 
+@Test func whatsAppChatLinksAreRewritten() {
+    #expect(rewritten("https://wa.me/15551234567") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("https://wa.me/15551234567/") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("http://wa.me/15551234567") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("https://www.wa.me/15551234567") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("https://WA.me/15551234567#top") == "whatsapp://send?phone=15551234567")
+    #expect(
+        rewritten("https://api.whatsapp.com/send?phone=15551234567") == "whatsapp://send?phone=15551234567")
+    #expect(
+        rewritten("https://api.whatsapp.com/send/?phone=15551234567") == "whatsapp://send?phone=15551234567")
+
+    // The number is reduced to its digits: a leading +, spaces and dashes are how people write them.
+    #expect(rewritten("https://wa.me/+15551234567") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("https://wa.me/%2B15551234567") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("https://wa.me/1-555-123-4567") == "whatsapp://send?phone=15551234567")
+    #expect(rewritten("https://wa.me/+1%20555%20123%204567") == "whatsapp://send?phone=15551234567")
+    #expect(
+        rewritten("https://api.whatsapp.com/send?phone=%2B1%20555-123-4567") == "whatsapp://send?phone=15551234567")
+    // An unencoded + in a query is a space to a form decoder and a plus to everything else.
+    #expect(
+        rewritten("https://api.whatsapp.com/send?phone=+15551234567") == "whatsapp://send?phone=15551234567")
+
+    // The message text goes across exactly as it was encoded.
+    #expect(
+        rewritten("https://wa.me/15551234567?text=Hello%20there")
+            == "whatsapp://send?phone=15551234567&text=Hello%20there")
+    #expect(
+        rewritten(
+            "https://api.whatsapp.com/send?phone=15551234567&text=I%27m%20in%20%26%20ready%3F%20a%3Db%20caf%C3%A9")
+            == "whatsapp://send?phone=15551234567&text=I%27m%20in%20%26%20ready%3F%20a%3Db%20caf%C3%A9")
+    #expect(
+        rewritten("https://wa.me/15551234567?text=a+b%2Bc") == "whatsapp://send?phone=15551234567&text=a+b%2Bc")
+    #expect(
+        rewritten("https://api.whatsapp.com/send?text=Hi&phone=15551234567")
+            == "whatsapp://send?phone=15551234567&text=Hi")
+    #expect(rewritten("https://wa.me/15551234567?text=") == "whatsapp://send?phone=15551234567")
+
+    // Parameters the app has no use for are dropped.
+    #expect(
+        rewritten("https://api.whatsapp.com/send?phone=15551234567&text=Hi&type=phone_number&app_absent=0&utm_source=x")
+            == "whatsapp://send?phone=15551234567&text=Hi")
+    #expect(rewritten("https://wa.me/15551234567?fbclid=abc&text=Hi") == "whatsapp://send?phone=15551234567&text=Hi")
+    // On wa.me the number is in the path; a phone parameter there means nothing.
+    #expect(rewritten("https://wa.me/15551234567?phone=19998887777") == "whatsapp://send?phone=15551234567")
+
+    let chat = HandoffRewriter.handoff(for: u("https://wa.me/15551234567"))
+    #expect(chat?.app == .whatsApp)
+    #expect(chat?.bundleIDs == ["net.whatsapp.WhatsApp"])
+}
+
+@Test func otherWhatsAppLinksStayInTheBrowser() {
+    for link in [
+        // No number, or something that is not one.
+        "https://wa.me", "https://wa.me/", "https://wa.me/?text=Hello", "https://wa.me/?phone=15551234567",
+        "https://wa.me/abc", "https://wa.me/1555abc4567", "https://wa.me/+", "https://wa.me/15551234567x",
+        "https://wa.me/1555+1234567", "https://wa.me/++15551234567",
+        "https://wa.me/%EF%BC%91%EF%BC%95%EF%BC%95%EF%BC%95%EF%BC%91%EF%BC%92%EF%BC%93",
+        "https://wa.me/123456", "https://wa.me/1234567890123456",
+        "https://api.whatsapp.com/send", "https://api.whatsapp.com/send?text=Hello",
+        "https://api.whatsapp.com/send?phone=", "https://api.whatsapp.com/send?phone=abc",
+        "https://api.whatsapp.com/send?phone=15551234567&phone=19998887777",
+        "https://api.whatsapp.com/send?phone=15551234567&text=a&text=b",
+        "https://api.whatsapp.com/send?Phone=15551234567",
+        // Other kinds of wa.me link: short links, QR codes, catalogues.
+        "https://wa.me/message/ABCDEFGHIJKLMN1", "https://wa.me/qr/ABCDEFGHIJKLMN1", "https://wa.me/c/15551234567",
+        "https://wa.me/p/1234567890123456/15551234567", "https://wa.me/15551234567/extra",
+        "https://wa.me/settings",
+        // Group invites, channels, the web client and the rest of the site.
+        "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv", "https://chat.whatsapp.com/invite/AbCdEfGhIjKl",
+        "https://whatsapp.com/channel/0029Va1234567890", "https://www.whatsapp.com/download",
+        "https://whatsapp.com/send?phone=15551234567", "https://web.whatsapp.com/send?phone=15551234567",
+        "https://api.whatsapp.com/message/ABCDEF", "https://api.whatsapp.com/send/extra?phone=15551234567",
+        "https://api.whatsapp.com/?phone=15551234567", "https://faq.whatsapp.com/5913398998672934",
+        "https://call.whatsapp.com/voice/AbCdEf",
+        // Lookalikes.
+        "https://wa.me.evil.example/15551234567", "https://notwa.me/15551234567",
+        "https://user@wa.me/15551234567", "https://wa.me:8443/15551234567",
+        "https://example.com/?u=https://wa.me/15551234567",
+    ] {
+        #expect(rewritten(link) == nil, "\(link)")
+    }
+}
+
 @Test func onlyWebLinksAreHandedOff() {
     #expect(rewritten("file:///channels/111/222") == nil)
     #expect(rewritten("ftp://discord.com/channels/111/222") == nil)
     #expect(rewritten("https://example.com/channels/111/222") == nil)
     #expect(rewritten("https://example.com/?u=https://open.spotify.com/track/abc") == nil)
+    #expect(rewritten("ftp://wa.me/15551234567") == nil)
+    #expect(rewritten("whatsapp://send?phone=15551234567") == nil)
 }
 
 @Test func handoffsAreOffUntilSwitchedOn() {
@@ -148,6 +233,14 @@ private func rewritten(_ s: String) -> String? { HandoffRewriter.handoff(for: u(
 
     config.setHandoff(.spotify, enabled: false)
     #expect(Router.handoff(url: track, sourceApp: nil, config: config) == nil)
+
+    let chat = u("https://wa.me/15551234567?text=Hi")
+    #expect(Router.handoff(url: chat, sourceApp: nil, config: config) == nil)
+    config.setHandoff(.whatsApp, enabled: true)
+    #expect(
+        Router.handoff(url: chat, sourceApp: nil, config: config)?.url == u("whatsapp://send?phone=15551234567&text=Hi")
+    )
+    #expect(config.handoffs["whatsApp"] == true)
 }
 
 @Test func rulesAndTheForcedPickerBeatHandoffs() {
@@ -174,6 +267,14 @@ private func rewritten(_ s: String) -> String? { HandoffRewriter.handoff(for: u(
     ]
     #expect(Router.handoff(url: track, sourceApp: "com.apple.mail", config: config) != nil)
     #expect(Router.handoff(url: track, sourceApp: "com.tinyspeck.slackmacgap", config: config) == nil)
+
+    let chat = u("https://wa.me/15551234567")
+    config.setHandoff(.whatsApp, enabled: true)
+    config.rules = []
+    #expect(Router.handoff(url: chat, sourceApp: nil, config: config)?.app == .whatsApp)
+    #expect(Router.handoff(url: chat, sourceApp: nil, forcePrompt: true, config: config) == nil)
+    config.rules = [Rule(patterns: [URLPattern(kind: .domain, value: "wa.me")], action: .fallback)]
+    #expect(Router.handoff(url: chat, sourceApp: nil, config: config) == nil)
 }
 
 @Test func linksAreNotHandedBackToTheAppThatSentThem() {
@@ -183,6 +284,11 @@ private func rewritten(_ s: String) -> String? { HandoffRewriter.handoff(for: u(
     #expect(Router.handoff(url: channel, sourceApp: "com.hnc.Discord", config: config) == nil)
     #expect(Router.handoff(url: channel, sourceApp: "com.hnc.DiscordCanary", config: config) == nil)
     #expect(Router.handoff(url: channel, sourceApp: "com.tinyspeck.slackmacgap", config: config) != nil)
+
+    let chat = u("https://wa.me/15551234567")
+    config.setHandoff(.whatsApp, enabled: true)
+    #expect(Router.handoff(url: chat, sourceApp: "net.whatsapp.WhatsApp", config: config) == nil)
+    #expect(Router.handoff(url: chat, sourceApp: "com.apple.mail", config: config) != nil)
 }
 
 @Test func handoffSettingsRoundTripAndOldFilesStillLoad() throws {

@@ -34,6 +34,7 @@ struct SettingsView: View {
             GeneralTab().tabItem { Label("General", systemImage: "gearshape") }
             RulesTab().tabItem { Label("Rules", systemImage: "arrow.triangle.branch") }
             BrowsersTab().tabItem { Label("Browsers", systemImage: "macwindow") }
+            HandoffSettings().tabItem { Label("Apps", systemImage: "arrow.up.forward.app") }
         }
         .padding(.top, 8)
         .frame(width: 640, height: 520)
@@ -79,8 +80,6 @@ private struct GeneralTab: View {
                 }
                 Toggle("Remove tracking parameters (utm_*, fbclid, gclid, …)", isOn: $state.config.stripTracking)
             }
-
-            HandoffSettings()
 
             Section("Try a link") {
                 TextField("URL", text: $testURL, prompt: Text("https://github.com/…"))
