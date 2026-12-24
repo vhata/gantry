@@ -73,17 +73,19 @@ the setting still has that value.
 Done: loading and saving a file whose settings a newer build wrote leaves
 their values as they were, with tests, and the alert says what is kept.
 
-### GAN-31 The Intel half of the release has never been run
+### GAN-31 The release has never been run on an Intel Mac
 
 `scripts/build-app.sh` builds a universal app, and `check-bundle.sh` checks
 that the executable holds an x86_64 slice with the right minimum macOS and a
-valid signature. Those are all static checks made on Apple silicon. The
-x86_64 code itself has not been executed: the unit tests cannot be run for
-x86_64 here (see AGENTS.md, "Before committing"), and launching the app under
-Rosetta shows its windows on the owner's screen.
-Start: on an Intel Mac, or with the owner's agreement under
-`arch -x86_64` with `GANTRY_CONFIG_DIR` set to an empty directory, open the
-app from a packaged zip, make it the default browser and send it a link.
+valid signature. The x86_64 half has been run once under Rosetta, on
+2026-12-23: the app unpacked from `build/Gantry-1.0-universal.zip`, started
+with `arch -x86_64` against scratch settings, read its `config.json`, took a
+link, removed its tracking parameter and showed the picker. That exercises the
+Intel code but not an Intel Mac, where the processor, the graphics and
+possibly the macOS version differ. The unit tests still cannot be run for
+x86_64 (see AGENTS.md, "Before committing").
+Start: on an Intel Mac, open the app from a downloaded release zip, make it
+the default browser and send it a link.
 Done: the README can say the download was tried on an Intel Mac, or a bug
 found there has its own entry.
 
