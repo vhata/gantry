@@ -101,7 +101,7 @@ public enum MatchKind: String, Codable, CaseIterable, Sendable {
         case .contains: return "/pull/"
         case .prefix: return "https://example.com/docs"
         case .wildcard: return "*.example.com/admin/*"
-        case .regex: return "^https://[^/]+\\.corp\\.example\\.com/"
+        case .regex: return #"^https://([\w-]+\.)*example\.com(:\d+)?([/?#]|$)"#
         }
     }
 }
