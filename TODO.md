@@ -31,27 +31,6 @@ zip and attach it to a GitHub release.
 Done: a release has a downloadable build, and the README explains the
 first-launch step.
 
-### GAN-12 A bad value in config.json discards every rule or crashes the app
-
-Found by code review, demonstrated with tests.
-- Only top-level keys tolerate absence. A rule without `id` or `enabled`, a
-  pattern without `id`, an `open` action without `bundleID`, or an enum value
-  this build does not know fails the whole decode. At launch the file is then
-  moved aside and the app runs with no rules, without telling the user.
-- An empty key in `pickerOverrides` (`""` or `"#"`) crashes the app on every
-  launch and on reload.
-- Unknown top-level keys are dropped on save, so an older build erases a newer
-  build's settings.
-- A read failure at launch other than "file missing" is treated as a first run
-  and overwrites the file. Saving replaces a symlinked `config.json` with a
-  regular file.
-Start: `Config`, `Rule`, `URLPattern` and `Action` decoding in
-`Sources/GantryCore/Models.swift`; `AppState.init` and `refresh` in
-`Sources/Gantry/AppState.swift`.
-Done: one bad rule or field costs at most that rule, never the file; nothing
-in `config.json` can crash the app; the user is told when settings could not
-be read; tests cover each case above.
-
 ### GAN-13 Links can be lost without a trace
 
 Found by code review; the picker part was also seen on screen.
@@ -149,3 +128,24 @@ Found by code review, read from the scripts.
 - `scripts/check-bundle.sh` does not check `LSUIElement` or the document role.
 Start: the scripts named above.
 Done: each gap is closed or recorded here as accepted.
+
+### GAN-22 Saving still loses parts of config.json this build cannot read
+
+Left over from GAN-12, which made loading tolerant and kept unknown top-level
+keys across a save.
+- A rule that cannot be read is skipped, and the next save writes the file
+  without it. The user is told and the original is copied to
+  `config.unreadable.json`, but that copy is replaced the next time a file is
+  not read cleanly.
+- Unknown keys inside a rule, a pattern or an action are dropped on save.
+- An action `type` this build does not know loads as "ask" and is saved as
+  `prompt`.
+- A rule without an `id` gets a new one on every load, so the file and memory
+  differ until the next save.
+- A failed save is only logged.
+Start: `Config.init(from:)`, `Rule` and `Action` in
+`Sources/GantryCore/Models.swift`; `JSONValue` there can carry what is not
+understood. Putting a skipped rule back in its old position is the hard part,
+because rule order decides which rule wins.
+Done: loading and saving a file written by a newer build leaves everything
+this build did not understand as it was, with tests.
