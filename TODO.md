@@ -149,3 +149,16 @@ Start: `Config.init(from:)` in `Sources/GantryCore/Models.swift`;
 `AppState.taken(from:)`; `Sources/GantryCore/UniqueIDs.swift`.
 Done: a file with duplicate ids keeps the same ids in memory across reloads,
 and nothing unused is left behind.
+
+### GAN-37 A slow regex rule writes a log line for every link
+
+A regex rule that runs out of its time budget is treated as not matching and
+logs "regex ... took longer than 50 ms on a link". It does so on every link
+that reaches the rule, so one bad rule fills the log on a busy day. In a
+scratch run on 2026-12-23 one link produced the line twice; why was not
+looked into.
+Start: the `.overBudget` case in `RegexSearch` in
+`Sources/GantryCore/RegexMatching.swift`.
+Done: a pattern that runs out of time is logged once per launch, with a test,
+and the reason one link logged twice is found and either fixed or written
+down.
