@@ -167,8 +167,9 @@ platform an app is for.
 ## Upgrading from Switchyard
 
 Gantry was called Switchyard until December 2026. Your rules and settings are
-copied over the first time Gantry runs. macOS treats it as a new app, so click
-**Make Default…** again, then quit and delete the old `Switchyard.app`.
+copied over the first time Gantry runs, and Settings opens. macOS treats it as
+a new app, so click **Make Default…** again, then quit and delete the old
+`Switchyard.app`.
 
 ## Other bits
 
@@ -178,12 +179,15 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
 - The Browsers tab chooses which browsers and profiles the picker offers and in what order:
   drag to reorder, and the picker's number keys follow. A browser or profile that turns up
   later is added at the end. **Reset Order** goes back to apps by name, each followed by its
-  profiles.
+  profiles. An app added with **Add App…** stays in the list when it is switched off; the
+  minus button beside it takes it out again.
 - Settings live in `~/Library/Application Support/Gantry/config.json`. Edits to the file are
   picked up while Gantry runs. A rule can be written with only the fields it needs; `id` and
   `enabled` may be left out. If part of the file cannot be read, Gantry says which part, skips
   that rule or setting, loads the rest, and keeps a copy of the file as
-  `config.unreadable.json` beside it.
+  `config.unreadable.json` beside it. If a rule changes or disappears in the file while it is
+  open in the rule editor, saving asks which version to keep. Rules that share an `id` are
+  given new ones when the file is read, and the file gets them at the next save.
 - Bundle identifiers in targets, `pickerOverrides` and `pickerOrder` are matched without regard
   to case, as macOS does when it looks an app up: `com.google.chrome` is Chrome. The file keeps
   the spelling it was written with. A rule's source apps are still matched exactly.
