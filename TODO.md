@@ -96,21 +96,6 @@ Start: `RulesTab` and `RuleEditor` in `Sources/Gantry/SettingsView.swift`;
 `AppState`.
 Done: each case is handled or deliberately documented.
 
-### GAN-20 Gaps in the check gate and the install script
-
-Found by code review, read from the scripts.
-- Warnings are errors only for the debug build of the app, not for test code
-  or the release build.
-- `scripts/test.sh` passes if a single test runs, so deleting most tests goes
-  unnoticed.
-- `scripts/build-app.sh install` kills every process named Gantry, including
-  scratch test runs, does not wait for the old one to exit, and removes the
-  installed app before copying the new one, so a failed copy leaves no default
-  browser.
-- `scripts/check-bundle.sh` does not check `LSUIElement` or the document role.
-Start: the scripts named above.
-Done: each gap is closed or recorded here as accepted.
-
 ### GAN-22 Saving still loses parts of config.json this build cannot read
 
 Left over from GAN-12, which made loading tolerant and kept unknown top-level
