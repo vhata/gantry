@@ -1,0 +1,140 @@
+import Foundation
+import Testing
+
+@testable import GantryCore
+
+private func u(_ s: String) -> URL { URL(string: s)! }
+
+private let work = Target(bundleID: "com.example.work")
+private let home = Target(bundleID: "com.example.home")
+
+private func config(stripTracking: Bool, rules: [Rule] = [], handoffs: [HandoffApp] = []) -> Config {
+    var config = Config()
+    config.defaultAction = .open(home)
+    config.stripTracking = stripTracking
+    config.rules = rules
+    for app in handoffs { config.setHandoff(app, enabled: true) }
+    return config
+}
+
+private let newsletterRule = Rule(
+    name: "Newsletter", patterns: [URLPattern(kind: .contains, value: "utm_source=newsletter")],
+    action: .open(work))
+
+@Test func rulesSeeTheLinkAfterTrackingParametersAreRemoved() {
+    let link = u("https://example.com/post?id=7&utm_source=newsletter")
+    let plan = Router.plan(
+        for: link, sourceApp: nil, config: config(stripTracking: true, rules: [newsletterRule]))
+    #expect(plan.resolution == Resolution(action: .open(home), rule: nil))
+    #expect(plan.url == u("https://example.com/post?id=7"))
+    #expect(plan.removedTracking)
+    #expect(plan.handoff == nil)
+}
+
+@Test func rulesSeeTrackingParametersWhenTheyAreKept() {
+    let link = u("https://example.com/post?id=7&utm_source=newsletter")
+    let plan = Router.plan(
+        for: link, sourceApp: nil, config: config(stripTracking: false, rules: [newsletterRule]))
+    #expect(plan.resolution == Resolution(action: .open(work), rule: newsletterRule))
+    #expect(plan.url == link)
+    #expect(!plan.removedTracking)
+}
+
+@Test func aLinkWithNothingToRemoveIsOpenedAsItArrived() {
+    let link = u("https://example.com/post?id=7#top")
+    let plan = Router.plan(for: link, sourceApp: nil, config: config(stripTracking: true))
+    #expect(plan.url == link)
+    #expect(!plan.removedTracking)
+    #expect(plan.resolution == Resolution(action: .open(home), rule: nil))
+}
+
+@Test func aRuleOnTheRestOfTheLinkStillMatchesAfterCleaning() {
+    let rule = Rule(name: "Posts", patterns: [URLPattern(kind: .contains, value: "/post")], action: .open(work))
+    let plan = Router.plan(
+        for: u("https://example.com/post?fbclid=abc"), sourceApp: nil,
+        config: config(stripTracking: true, rules: [rule]))
+    #expect(plan.resolution == Resolution(action: .open(work), rule: rule))
+    #expect(plan.url == u("https://example.com/post"))
+    #expect(plan.removedTracking)
+}
+
+@Test func theHandoffIsBuiltFromTheCleanedLink() {
+    let link = u("https://music.apple.com/us/album/x/123?i=456&utm_source=newsletter")
+    let stripped = Router.plan(
+        for: link, sourceApp: nil, config: config(stripTracking: true, handoffs: [.appleMusic]))
+    #expect(stripped.handoff?.url == u("music://music.apple.com/us/album/x/123?i=456"))
+    #expect(stripped.url == u("https://music.apple.com/us/album/x/123?i=456"))
+    // The resolution is still there for when the app turns out not to be installed.
+    #expect(stripped.resolution == Resolution(action: .open(home), rule: nil))
+
+    let kept = Router.plan(
+        for: link, sourceApp: nil, config: config(stripTracking: false, handoffs: [.appleMusic]))
+    #expect(kept.handoff?.url == u("music://music.apple.com/us/album/x/123?i=456&utm_source=newsletter"))
+}
+
+@Test func aRuleThatOnlyMatchesTrackingParametersDoesNotBlockAHandoff() {
+    // With stripping on, the rule never sees `utm_source`, so no rule matches and the handoff
+    // applies. With stripping off, the rule matches and wins.
+    let link = u("https://discord.com/channels/1/2?utm_source=newsletter")
+    let stripped = Router.plan(
+        for: link, sourceApp: nil,
+        config: config(stripTracking: true, rules: [newsletterRule], handoffs: [.discord]))
+    #expect(stripped.handoff?.app == .discord)
+    #expect(stripped.resolution.rule == nil)
+
+    let kept = Router.plan(
+        for: link, sourceApp: nil,
+        config: config(stripTracking: false, rules: [newsletterRule], handoffs: [.discord]))
+    #expect(kept.handoff == nil)
+    #expect(kept.resolution == Resolution(action: .open(work), rule: newsletterRule))
+}
+
+@Test func handoffPrecedenceIsWhatRouterHandoffSays() {
+    let link = u("https://discord.com/channels/1/2")
+    let on = config(stripTracking: true, handoffs: [.discord])
+
+    // Switched on, no rule: handed off.
+    #expect(Router.plan(for: link, sourceApp: nil, config: on).handoff?.url == u("discord://-/channels/1/2"))
+    // Switched off: not handed off.
+    #expect(Router.plan(for: link, sourceApp: nil, config: config(stripTracking: true)).handoff == nil)
+    // The "always ask" key beats the handoff and every rule.
+    let forced = Router.plan(for: link, sourceApp: nil, forcePrompt: true, config: on)
+    #expect(forced.handoff == nil)
+    #expect(forced.resolution == Resolution(action: .prompt, rule: nil))
+    // A link clicked in the app itself is not handed back to it.
+    #expect(Router.plan(for: link, sourceApp: "com.hnc.Discord", config: on).handoff == nil)
+    // A matching rule wins, even one that only defers to the default.
+    let rule = Rule(name: "Keep", patterns: [URLPattern(kind: .domain, value: "discord.com")], action: .fallback)
+    let ruled = Router.plan(
+        for: link, sourceApp: nil, config: config(stripTracking: true, rules: [rule], handoffs: [.discord]))
+    #expect(ruled.handoff == nil)
+    #expect(ruled.resolution == Resolution(action: .open(home), rule: rule))
+}
+
+@Test func thePlanAgreesWithTheStepsItCombines() {
+    let rule = Rule(
+        name: "From Slack", patterns: [URLPattern(kind: .domain, value: "example.com")],
+        sourceApps: ["com.tinyspeck.slackmacgap"], action: .open(work))
+    let links = [
+        "https://example.com/?utm_medium=email", "https://open.spotify.com/track/abc?gclid=1",
+        "https://other.example/", "file:///tmp/page.html?utm_source=x",
+    ]
+    for strip in [true, false] {
+        for source in [nil, "com.tinyspeck.slackmacgap", "com.spotify.client"] {
+            for force in [true, false] {
+                for link in links.map(u) {
+                    let config = config(stripTracking: strip, rules: [rule], handoffs: [.spotify])
+                    let cleaned = strip ? URLCleaner.clean(link) : link
+                    let plan = Router.plan(for: link, sourceApp: source, forcePrompt: force, config: config)
+                    #expect(plan.url == cleaned)
+                    #expect(
+                        plan.handoff
+                            == Router.handoff(url: cleaned, sourceApp: source, forcePrompt: force, config: config))
+                    #expect(
+                        plan.resolution
+                            == Router.resolve(url: cleaned, sourceApp: source, forcePrompt: force, config: config))
+                }
+            }
+        }
+    }
+}

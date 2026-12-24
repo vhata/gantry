@@ -1,0 +1,37 @@
+import Foundation
+
+/// Everything decided about an incoming link before anything is launched.
+public struct RoutePlan: Equatable, Sendable {
+    /// The link as rules saw it and as a browser will be given it: the incoming link, minus its
+    /// tracking parameters when that setting is on.
+    public var url: URL
+    /// Whether tracking parameters were taken off the incoming link to make `url`.
+    public var removedTracking: Bool
+    /// The desktop app to try first, or nil. The caller checks that the app is installed and
+    /// otherwise carries on with `resolution`.
+    public var handoff: Handoff?
+    /// Where the link goes when there is no handoff or its app is not installed.
+    public var resolution: Resolution
+}
+
+extension Router {
+    /// The one place that says what happens to a link, so that real routing and the tester in
+    /// Settings cannot disagree. The order is fixed here:
+    ///
+    /// 1. Tracking parameters are removed, if `config.stripTracking` is on.
+    /// 2. Everything after that sees only the cleaned link: rules are matched against it, a
+    ///    handoff is built from it, and it is what gets opened. So a rule on
+    ///    `utm_source=newsletter` matches nothing while stripping is on.
+    /// 3. A handoff is offered under the conditions of `Router.handoff`.
+    /// 4. `Router.resolve` decides the rest.
+    public static func plan(
+        for incoming: URL, sourceApp: String?, forcePrompt: Bool = false, config: Config
+    ) -> RoutePlan {
+        let url = config.stripTracking ? URLCleaner.clean(incoming) : incoming
+        return RoutePlan(
+            url: url,
+            removedTracking: url != incoming,
+            handoff: handoff(url: url, sourceApp: sourceApp, forcePrompt: forcePrompt, config: config),
+            resolution: resolve(url: url, sourceApp: sourceApp, forcePrompt: forcePrompt, config: config))
+    }
+}

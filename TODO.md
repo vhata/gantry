@@ -64,16 +64,6 @@ Start: `Launcher.open`, `supportsProfiles` and `ownBundleID` in
 Done: identifiers are compared case-insensitively everywhere, Gantry can never
 be its own target, and choosing it in Settings is refused.
 
-### GAN-16 Rules never see tracking parameters, but "Try a link" does
-
-Found by code review, demonstrated. Tracking parameters are stripped before
-rules run, so a rule on `utm_source=newsletter` never matches a real link,
-while the tester in Settings reports that it does.
-Start: `route` in `Sources/Gantry/AppDelegate.swift` and `testVerdict` in
-`Sources/Gantry/SettingsView.swift`.
-Done: the tester and real routing agree, the README says which form of the
-link rules see, and a test pins the order.
-
 ### GAN-18 Pattern edge cases disagree with the README
 
 Found by code review, each demonstrated.

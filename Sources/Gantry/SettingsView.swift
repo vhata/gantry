@@ -97,14 +97,28 @@ private struct GeneralTab: View {
         guard !text.isEmpty else { return nil }
         if !text.contains("://") { text = "https://" + text }
         guard let url = URL(string: text), url.host != nil else { return "Not a valid URL." }
-        if let handoff = Router.handoff(url: url, sourceApp: nil, config: state.config) {
-            return HandoffLauncher.isInstalled(handoff)
-                ? "No rule matches → handed to \(handoff.app.title) as \(handoff.url.absoluteString)."
-                : "No rule matches, and \(handoff.app.title) is not installed, so the default applies."
+        if let rejection = IncomingLink.rejection(for: url) {
+            return "Gantry would not open this link: \(rejection.reason)."
         }
-        let result = Router.resolve(url: url, sourceApp: nil, config: state.config)
+        // The same call real routing makes, so this reports what would happen to the link.
+        let plan = Router.plan(for: url, sourceApp: nil, config: state.config)
+        var lines: [String] = []
+        if plan.removedTracking {
+            lines.append("Tracking parameters are removed first, so rules see \(plan.url.absoluteString).")
+        }
+        let result = plan.resolution
         let via = result.rule.map { "Rule “\($0.name)”" } ?? "No rule matches (default)"
-        return "\(via) → \(state.name(for: result.action)). Rules limited to a source app are skipped here."
+        let usual = "\(via) → \(state.name(for: result.action))."
+        if let handoff = plan.handoff {
+            lines.append(
+                HandoffLauncher.isInstalled(handoff)
+                    ? "No rule matches → handed to \(handoff.app.title) as \(handoff.url.absoluteString)."
+                    : "\(handoff.app.title) is not installed, so the link is routed as usual. \(usual)")
+        } else {
+            lines.append(usual)
+        }
+        lines.append("Rules limited to a source app are skipped here.")
+        return lines.joined(separator: "\n")
     }
 
     private func setLaunchAtLogin(_ on: Bool) {
