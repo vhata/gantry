@@ -22,6 +22,17 @@ and include its ID in the commit message.
   `~/Library/Application Support/Gantry/config.json`. Existing files must
   keep loading: add fields with defaults in `Config.init(from:)` and never
   rename or repurpose one.
+- A save must write back what a load did not understand, because the file may
+  come from a newer build: unknown keys (`Config.unknownKeys`, `RuleExtras`),
+  actions of an unknown `type` (`ActionAsRead`) and rules that could not be
+  read (`Config.unreadRules`, put back in place by `Config.rulesForSaving`).
+  All of it counts in `==`, so that an outside edit to it is taken up and not
+  overwritten. A file this build understands in full must still save
+  byte for byte as before; `ConfigRoundTripTests` pins both.
+- The app replaces rules and patterns wholesale (the rule editor rebuilds each
+  pattern from its id, kind and value), so carried-over data that hangs off a
+  pattern is kept by the rule, keyed by pattern id, where a rebuild cannot
+  drop it.
 - Regex patterns match the whole URL including its scheme. Velja matches
   without the scheme, so patterns copied from it need `^` rewritten to
   `^https?://(www\.)?`.

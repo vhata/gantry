@@ -19,6 +19,7 @@ final class AppState: ObservableObject {
     private var savingSuspended = false
     private var pendingNotices: [(headline: String, details: String)] = []
     private var isShowingNotice = false
+    private var lastSaveFailed = false
 
     /// `GANTRY_CONFIG_DIR` points a test run at a scratch directory instead of the real settings.
     static let configURL: URL = {
@@ -143,8 +144,16 @@ final class AppState: ObservableObject {
         }
         do {
             lastSeenData = try ConfigFile.write(config, to: Self.configURL)
+            lastSaveFailed = false
         } catch {
-            NSLog("Gantry: could not save config: \(error.localizedDescription)")
+            // Say so once, not at every change made while the file cannot be written.
+            NSLog("%@", "Gantry: could not save config: \(error.localizedDescription)")
+            guard !lastSaveFailed else { return }
+            lastSaveFailed = true
+            tellUser(
+                "Your settings could not be saved",
+                "\(error.localizedDescription)\n\nGantry goes on using them until it quits, and tries "
+                    + "again at the next change. config.json still holds what was saved before.")
         }
     }
 
@@ -176,7 +185,8 @@ final class AppState: ObservableObject {
             "Some of config.json could not be read",
             lines.joined(separator: "\n")
                 + "\n\nEverything else was loaded. Fix the file and it is picked up straight away. "
-                + "The next change made in Settings saves the file without these parts."
+                + "A rule that could not be read stays in the file as it is. A setting that could not "
+                + "be read is replaced by its default the next time Settings saves."
                 + copySentence(copyKept)
         )
     }
