@@ -301,6 +301,11 @@ private struct RuleEditor: View {
         return nil
     }
 
+    /// Advice about a pattern that can be saved as it is. It never disables Save.
+    private var advice: String? {
+        filledPatterns.lazy.compactMap(Matcher.advice(for:)).first
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Form {
@@ -360,7 +365,7 @@ private struct RuleEditor: View {
 
             Divider()
             HStack {
-                if let problem { Text(problem).font(.caption).foregroundStyle(.secondary) }
+                if let note = problem ?? advice { Text(note).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { save() }.keyboardShortcut(.defaultAction).disabled(problem != nil)

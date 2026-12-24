@@ -72,7 +72,7 @@ was clicked in one of them. A rule can have only patterns, only source apps, or 
 |                 | `example.com/admin/*`           | URL without its scheme                            |
 |                 | `http://*`                      | whole URL (pattern starts with a scheme)          |
 |                 | `*.example.com/*`               | as above, and the first `*` stays inside the host |
-| Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, exactly as it arrived                |
+| Regex           | see **Regex** below             | whole URL, exactly as it arrived                  |
 
 Every kind ignores case. The details, for when a rule does not do what you expected:
 
@@ -130,6 +130,26 @@ Every kind ignores case. The details, for when a rule does not do what you expec
   percent-encoded but converted to `xn--` form, which only **Domain** does for you.
 - **Regex** sees the link exactly as it arrived, user name and port included, with none of
   the allowances above. The rule editor refuses an expression that does not compile.
+
+A regex sees text, not a host, so an expression meant for one site has to pin the host itself:
+
+1. Start with `^` and the scheme: `^https://` or `^https?://`.
+2. Before the site's name allow only characters a host can hold, as in `([a-z0-9.-]+\.)?`.
+   `.*` and `[^/]+` also run through `@`, `?` and `#`.
+3. After the site's name put `(:\d+)?([/?#]|$)`: an optional port, then the start of the
+   path, query or fragment, or the end of the link.
+
+Put together, `^https://([a-z0-9.-]+\.)?corp\.acme\.io(:\d+)?([/?#]|$)` matches `corp.acme.io`
+and its subdomains over https, on any port, and no link to another host.
+
+Without the third step `^https://example\.com` matches `https://example.com@evil.net/` and
+`https://example.com.evil.net/`, which are links to `evil.net`. A bare `:` is not enough to
+end the host, because `https://example.com:x@evil.net/` has one too. Without the second step
+`^https://[^/]+\.example\.com/` matches `https://evil.net?x.example.com/`. The rule editor
+points out an expression that starts with a site's name and leaves it open, when it is sure;
+it still saves the rule. A pattern copied from Velja, which matches without the scheme, needs
+`^` rewritten to `^https?://(www\.)?` and the same ending after the name. If the rule is
+about one site, **Domain** does all of this for you.
 
 A regex gets 50 ms per link. One that takes longer (usually nested repetition such as
 `(\w+\.?)+`) is treated as not matching for that link, and the app writes a line to the system
