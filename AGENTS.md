@@ -47,6 +47,12 @@ and include its ID in the commit message.
   of a `discord:` URL; Spotify wants `spotify:<kind>:<id>`, not
   `spotify://`. WhatsApp for Mac is `net.whatsapp.WhatsApp` and registers
   `whatsapp:`; only `whatsapp://send?phone=…&text=…` is mapped.
+- `NSLog` lines are recorded in the unified log as `<private>`, so `log show`
+  and Console cannot read them; they are readable only on stderr, when the
+  binary is run from a shell. A line someone must be able to find later goes
+  through `os.Logger` with `privacy: .public` (see `log` in
+  `AppDelegate.swift`), and a link in it goes through `IncomingLink.forLog`
+  first so its query string stays out of the log.
 - The app was called Switchyard until December 2026. Its settings lived in
   `~/Library/Application Support/Switchyard/`; `AppState` copies them to the
   new location on first launch. Keep that migration until old installs are
