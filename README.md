@@ -188,9 +188,9 @@ a new app, so click **Make Default…** again, then quit and delete the old
   `config.unreadable.json` beside it. If a rule changes or disappears in the file while it is
   open in the rule editor, saving asks which version to keep. Rules that share an `id` are
   given new ones when the file is read, and the file gets them at the next save.
-- Bundle identifiers in targets, `pickerOverrides` and `pickerOrder` are matched without regard
-  to case, as macOS does when it looks an app up: `com.google.chrome` is Chrome. The file keeps
-  the spelling it was written with. A rule's source apps are still matched exactly.
+- Bundle identifiers in targets, a rule's source apps, `pickerOverrides` and `pickerOrder` are
+  matched without regard to case, as macOS does when it looks an app up: `com.google.chrome` is
+  Chrome. The file keeps the spelling it was written with.
 - A file written by a newer Gantry, or by hand, keeps what this one does not understand when
   Settings saves it. Keys it does not know are written back, at the top level and inside rules,
   patterns and actions. An action of a `type` it does not know asks which browser to use, and

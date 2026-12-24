@@ -206,7 +206,7 @@ extension Router {
             let handoff = HandoffRewriter.handoff(for: url), config.isHandoffEnabled(handoff.app)
         else { return nil }
         // An app that sends out one of its own links wants a browser; sending it back would loop.
-        if let sourceApp, handoff.app.bundleIDs.contains(sourceApp) { return nil }
+        if let sourceApp, BundleID.contains(sourceApp, in: handoff.app.bundleIDs) { return nil }
         return handoff
     }
 }
