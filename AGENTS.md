@@ -60,7 +60,7 @@ and include its ID in the commit message.
 - The bundle identifier is `net.vhata.gantry`. Changing it makes every
   installed copy lose its default-browser registration and login item.
 - The app is ad-hoc signed by `scripts/build-app.sh`. There is no notarized
-  build.
+  build, and there will not be one: see [Cutting a release](#cutting-a-release).
 
 ## Working on a machine where it is installed
 
@@ -169,6 +169,30 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   together.
 - Merging, force-pushing and changing repository settings are the owner's.
   Commit messages carry no `Co-Authored-By` trailer.
+
+## Cutting a release
+
+- The version is `CFBundleShortVersionString` in `Resources/Info.plist` and
+  nowhere else. Raise it, and `CFBundleVersion` with it, in the change that
+  precedes a release.
+- `./scripts/package.sh` builds the app and writes
+  `build/Gantry-<version>-<arch>.zip`, then unpacks that zip and checks the
+  copy inside: same contents as `build/Gantry.app`, which has passed
+  `check-bundle.sh`, and a signature that verifies. It prints the path and the
+  SHA-256. Run it from a clean checkout of `main`; it warns when the tree has
+  uncommitted changes.
+- The zip is the only file to attach. Put the SHA-256 in the release notes;
+  the README tells people to compare it.
+- Creating the tag (`v<version>`) and the GitHub release, and uploading the
+  zip, are the owner's. `package.sh` publishes nothing, and an agent stops
+  once the zip exists.
+- The build covers only the architecture of the Mac it ran on, and the file
+  name says which (GAN-23 would make it universal).
+- A downloaded copy is quarantined and, being ad-hoc signed, is refused on
+  first launch. The README's Download section gives the way round it. A zip
+  made and unpacked on the same Mac is not quarantined, so that refusal cannot
+  be reproduced by unpacking `build/*.zip` locally; `spctl --assess` rejects
+  the app either way.
 
 ## Keeping this current
 

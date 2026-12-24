@@ -13,14 +13,37 @@ browser you actually want, based on rules — or asks you with a picker at the m
 
 ## Install
 
+### Download
+
+Builds are published on the [Releases page](https://github.com/vhata/gantry/releases) as
+`Gantry-<version>-<arch>.zip`. If nothing is listed there, or nothing for your Mac's processor
+(`arm64` is Apple silicon), build from source instead. Unzip the download and move `Gantry.app`
+to `/Applications`.
+
+The app is not notarized by Apple, so macOS refuses to open a downloaded copy the first time.
+Either allow it by hand:
+
+1. Open Gantry. macOS says it could not verify the app is free of malware. Click **Done**.
+2. Open System Settings, go to **Privacy & Security** and scroll down to **Security**, where
+   Gantry is listed as blocked. Click **Open Anyway** and confirm.
+
+or clear the download flag in Terminal and then open it as usual:
+
+    xattr -dr com.apple.quarantine /Applications/Gantry.app
+
+This is needed once per downloaded copy. Each release lists the SHA-256 of its zip; compare it
+with `shasum -a 256` on the file you downloaded.
+
+### Build from source
+
     ./scripts/build-app.sh install
 
-This builds `build/Gantry.app`, copies it to `/Applications`, and launches it. On first
-launch Settings opens: click **Make Default…** and confirm the macOS prompt. Needs macOS 13+
-and the Swift toolchain (Command Line Tools are enough; Xcode isn't required).
+This builds `build/Gantry.app`, copies it to `/Applications`, and launches it. Needs macOS 13+
+and the Swift toolchain (Command Line Tools are enough; Xcode isn't required). A copy built on
+your own Mac opens without the step above.
 
-There is no prebuilt download: the app is ad-hoc signed on your own machine by the build
-script, which is fine for running it locally but not for handing the built app to someone else.
+Either way, Settings opens on first launch: click **Make Default…** and confirm the macOS
+prompt.
 
 ## How a link is routed
 
@@ -124,6 +147,7 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
     swift build              # debug build
     ./scripts/test.sh        # unit tests for matching, routing, URL cleaning
     ./scripts/build-app.sh   # release .app in build/
+    ./scripts/package.sh     # that app zipped for a release, in build/
     ./scripts/format.sh      # reformat the Swift sources
     ./scripts/check.sh       # every check; run before committing
     ./scripts/screenshots.sh # regenerate the pictures above from made-up rules
