@@ -14,6 +14,11 @@ final class AppState: ObservableObject {
     private var lastSeenData: Data?
     private var isReloading = false
     private var watcher: DirectoryWatcher?
+    /// Set while config.json exists but cannot be opened, so that defaults are never written over
+    /// settings we have not seen.
+    private var savingSuspended = false
+    private var pendingNotices: [(headline: String, details: String)] = []
+    private var isShowingNotice = false
 
     /// `GANTRY_CONFIG_DIR` points a test run at a scratch directory instead of the real settings.
     static let configURL: URL = {
@@ -47,20 +52,9 @@ final class AppState: ObservableObject {
     init() {
         Self.migrateLegacyConfig()
         let url = Self.configURL
-        if let data = try? Data(contentsOf: url) {
-            isFirstRun = false
-            if let loaded = try? JSONDecoder().decode(Config.self, from: data) {
-                config = loaded
-                lastSeenData = data
-            } else {
-                // Keep the unreadable file around rather than silently overwriting it.
-                let backup = url.deletingLastPathComponent().appendingPathComponent("config.unreadable.json")
-                try? FileManager.default.removeItem(at: backup)
-                try? FileManager.default.moveItem(at: url, to: backup)
-                NSLog("Gantry: config.json could not be read; moved to \(backup.path)")
-                config = Config()
-            }
-        } else {
+        var notice: (headline: String, details: String)?
+        switch ConfigFile.read(at: url) {
+        case .missing:
             isFirstRun = true
             var fresh = Config()
             // Start out sending everything to whatever the default browser was before us, unless
@@ -73,7 +67,35 @@ final class AppState: ObservableObject {
             }
             config = fresh
             save()
+        case .loaded(let load, let data):
+            isFirstRun = false
+            config = load.config
+            lastSeenData = data
+            if !load.problems.isEmpty {
+                notice = Self.partlyReadNotice(load.problems, copyKept: Self.keepCopy(of: data))
+            }
+        case .unreadable(let reason, let data):
+            // Something is there, so this is not a first run and the file is not ours to replace.
+            isFirstRun = false
+            config = Config()
+            lastSeenData = data
+            if let data {
+                notice = (
+                    "config.json could not be read",
+                    "\(reason)\n\nGantry is using its default settings, so none of your rules apply. "
+                        + "Fix the file and it is picked up straight away. Changing a setting in Gantry "
+                        + "replaces the file instead." + Self.copySentence(Self.keepCopy(of: data))
+                )
+            } else {
+                savingSuspended = true
+                notice = (
+                    "config.json could not be opened",
+                    "\(reason)\n\nGantry is using its default settings, so none of your rules apply. "
+                        + "Changes made in Settings are not saved until the file can be read."
+                )
+            }
         }
+        if let notice { tellUser(notice.headline, notice.details) }
         refresh()
         watcher = DirectoryWatcher(directory: url.deletingLastPathComponent()) { [weak self] in
             self?.reloadIfChangedOnDisk()
@@ -83,42 +105,112 @@ final class AppState: ObservableObject {
     /// Picks up edits made to config.json by something other than this app (an editor, a script,
     /// a sync tool). Called when the directory changes and before the config is used.
     func reloadIfChangedOnDisk() {
-        guard let data = try? Data(contentsOf: Self.configURL), data != lastSeenData else { return }
-        lastSeenData = data
-        guard let loaded = try? JSONDecoder().decode(Config.self, from: data) else {
-            NSLog("Gantry: config.json was changed but can't be read; keeping the settings in memory")
-            return
+        switch ConfigFile.read(at: Self.configURL) {
+        case .missing:
+            // Deleted: keep what is in memory. The next save writes a new file.
+            savingSuspended = false
+        case .unreadable(let reason, let data):
+            // No bytes means it could not be opened, which may pass (a write in progress).
+            guard let data, data != lastSeenData else { return }
+            lastSeenData = data
+            savingSuspended = false
+            tellUser(
+                "The change to config.json could not be read",
+                "\(reason)\n\nGantry is still using the settings it had. Fix the file and it is picked up "
+                    + "straight away. Changing a setting in Gantry replaces the file instead."
+                    + Self.copySentence(Self.keepCopy(of: data)))
+        case .loaded(let load, let data):
+            guard data != lastSeenData else { return }
+            lastSeenData = data
+            savingSuspended = false
+            if !load.problems.isEmpty {
+                let notice = Self.partlyReadNotice(load.problems, copyKept: Self.keepCopy(of: data))
+                tellUser(notice.headline, notice.details)
+            }
+            guard load.config != config else { return }
+            isReloading = true
+            config = load.config
+            isReloading = false
+            NSLog("Gantry: reloaded config.json after an outside change")
+            refresh()
         }
-        guard loaded != config else { return }
-        isReloading = true
-        config = loaded
-        isReloading = false
-        NSLog("Gantry: reloaded config.json after an outside change")
-        refresh()
     }
 
     private func save() {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard !savingSuspended else {
+            NSLog("Gantry: not saving, because config.json exists but could not be opened")
+            return
+        }
         do {
-            try FileManager.default.createDirectory(
-                at: Self.configURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true)
-            let data = try encoder.encode(config)
-            try data.write(to: Self.configURL, options: .atomic)
-            lastSeenData = data
+            lastSeenData = try ConfigFile.write(config, to: Self.configURL)
         } catch {
             NSLog("Gantry: could not save config: \(error.localizedDescription)")
         }
     }
 
+    // MARK: Telling the user about a file that could not be read
+
+    private static let copyName = "config.unreadable.json"
+
+    /// Keeps the file's bytes beside it before anything of ours can replace them.
+    private static func keepCopy(of data: Data) -> Bool {
+        let copy = configURL.deletingLastPathComponent().appendingPathComponent(copyName)
+        do {
+            try data.write(to: copy, options: .atomic)
+            return true
+        } catch {
+            NSLog("Gantry: could not keep a copy of config.json: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private static func copySentence(_ kept: Bool) -> String {
+        kept ? " A copy of the file as it was has been kept as \(copyName)." : ""
+    }
+
+    private static func partlyReadNotice(_ problems: [String], copyKept: Bool) -> (headline: String, details: String) {
+        let limit = 8
+        var lines = problems.prefix(limit).map { "• \($0)" }
+        if problems.count > limit { lines.append("…and \(problems.count - limit) more.") }
+        return (
+            "Some of config.json could not be read",
+            lines.joined(separator: "\n")
+                + "\n\nEverything else was loaded. Fix the file and it is picked up straight away. "
+                + "The next change made in Settings saves the file without these parts."
+                + copySentence(copyKept)
+        )
+    }
+
+    /// Shows an alert once the app is running. Alerts queue up rather than stack.
+    private func tellUser(_ headline: String, _ details: String) {
+        // The text can quote values from the file, so it must not be the format string.
+        NSLog("%@", "Gantry: \(headline). \(details)")
+        pendingNotices.append((headline, details))
+        DispatchQueue.main.async { [weak self] in self?.showNextNotice() }
+    }
+
+    private func showNextNotice() {
+        guard !isShowingNotice, !pendingNotices.isEmpty else { return }
+        let notice = pendingNotices.removeFirst()
+        isShowingNotice = true
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = notice.headline
+        alert.informativeText = notice.details
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Show in Finder")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertSecondButtonReturn {
+            NSWorkspace.shared.activateFileViewerSelecting([Self.configURL])
+        }
+        isShowingNotice = false
+        showNextNotice()
+    }
+
     /// Re-scan installed browsers/profiles and the system default-browser setting.
     func refresh() {
         // Apps the user switched on by hand are listed even if they don't look like browsers.
-        let added = Set(
-            config.pickerOverrides.filter(\.value).keys
-                .map { String($0.split(separator: "#", maxSplits: 1)[0]) })
-        catalog = BrowserCatalog.options(alsoInclude: added)
+        catalog = BrowserCatalog.options(alsoInclude: config.handAddedBundleIDs)
         let current = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
         isDefaultBrowser = current.flatMap { Bundle(url: $0)?.bundleIdentifier } == BrowserCatalog.ownBundleID
     }

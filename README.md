@@ -99,7 +99,11 @@ copied over the first time Gantry runs. macOS treats it as a new app, so click
   drag to reorder, and the picker's number keys follow. A browser or profile that turns up
   later is added at the end. **Reset Order** goes back to apps by name, each followed by its
   profiles.
-- Settings live in `~/Library/Application Support/Gantry/config.json`.
+- Settings live in `~/Library/Application Support/Gantry/config.json`. Edits to the file are
+  picked up while Gantry runs. A rule can be written with only the fields it needs; `id` and
+  `enabled` may be left out. If part of the file cannot be read, Gantry says which part, skips
+  that rule or setting, loads the rest, and keeps a copy of the file as
+  `config.unreadable.json` beside it.
 - Opening Gantry again while it's running shows Settings.
 
 ## Development
