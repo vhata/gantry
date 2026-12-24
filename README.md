@@ -69,8 +69,44 @@ was clicked in one of them. A rule can have only patterns, only source apps, or 
 | URL starts with | `https://example.com/docs`      | URLs beginning with the text                      |
 | Wildcard        | `*.example.com`                 | host only (no `/` in the pattern)                 |
 |                 | `example.com/admin/*`           | URL without its scheme                            |
-|                 | `http://*`                      | whole URL (pattern includes a scheme)             |
-| Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, case-insensitive                     |
+|                 | `http://*`                      | whole URL (pattern starts with a scheme)          |
+| Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, exactly as it arrived                |
+
+Every kind ignores case. The details, for when a rule does not do what you expected:
+
+- **Domain** takes whatever you paste from the address bar and keeps the host: the scheme,
+  user name, path, query and a trailing dot are dropped. A port is kept, and then the link
+  must be on that port: `github.com:443` matches https links to GitHub (https implies 443, http
+  implies 80) and `localhost:3000` does not match `localhost:8080`. Without a port in the
+  pattern, any port matches. A domain typed with accents (`bücher.de`) matches the `xn--` form
+  that links carry. That conversion is done by macOS 14 and later; on macOS 13 type the `xn--`
+  form.
+- **URL starts with** needs the scheme, because every link starts with one; the rule editor
+  refuses `example.com`. A pattern that stops at a whole host name stops where the link's host
+  does: `https://example.com` matches `https://example.com`, `https://example.com/x` and
+  `https://example.com:8443/`, but not `https://example.com.evil.net/`,
+  `https://example.community/` or `https://example.com@evil.net/`. To match on the start of a
+  host, end the pattern with a dot (`https://docs.`) or with the scheme (`https://`). Once the
+  pattern has a `/` after the host it is a plain prefix: `https://example.com/docs` also
+  matches `/docs-old` and `/docs.html`.
+- **Wildcard**: `*` matches any run of characters, `/` included, so `example.com/*` also
+  matches `example.com/a/b?c`. A pattern is a whole-URL pattern only when it starts with a
+  scheme (`https://…`, `*://…`); `example.com/login?next=https://*` is matched without the
+  link's scheme like any other pattern with a path. A host-only pattern sees the host alone,
+  so it cannot name a port.
+- **URL starts with** and **Wildcard** patterns with a path are tried against the link as it
+  arrived and against tidier spellings of it: without a user name, without the port, without
+  the host's trailing dot, and with the `/` that a bare `https://example.com` leaves out. So
+  `example.com/*` and `https://example.com/` match `https://example.com`, and
+  `example.com/admin/*` matches `https://me@example.com:8443/admin/x`. A port written in the
+  pattern must appear in the link (here `:443` is not implied by https).
+- **Spaces and accents**: links arrive percent-encoded, so a pattern typed as it reads
+  (`/my docs/`, `café`) is also tried in its encoded form (`/my%20docs/`, `caf%C3%A9`). This
+  covers only characters a URL cannot hold. Anything else is compared as written: `/pull/`
+  does not match `%2Fpull%2F`, and a space does not match `+`. An accented host name is not
+  percent-encoded but converted to `xn--` form, which only **Domain** does for you.
+- **Regex** sees the link exactly as it arrived, user name and port included, with none of
+  the allowances above. The rule editor refuses an expression that does not compile.
 
 A regex gets 50 ms per link. One that takes longer (usually nested repetition such as
 `(\w+\.?)+`) is treated as not matching for that link, and the app writes a line to the system
