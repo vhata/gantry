@@ -78,26 +78,26 @@ Start: `RulesTab` and `RuleEditor` in `Sources/Gantry/SettingsView.swift`;
 `AppState`.
 Done: each case is handled or deliberately documented.
 
-### GAN-22 Saving still loses parts of config.json this build cannot read
+### GAN-30 Saving replaces a setting whose value this build cannot read
 
-Left over from GAN-12, which made loading tolerant and kept unknown top-level
-keys across a save.
-- A rule that cannot be read is skipped, and the next save writes the file
-  without it. The user is told and the original is copied to
-  `config.unreadable.json`, but that copy is replaced the next time a file is
-  not read cleanly.
-- Unknown keys inside a rule, a pattern or an action are dropped on save.
-- An action `type` this build does not know loads as "ask" and is saved as
-  `prompt`.
-- A rule without an `id` gets a new one on every load, so the file and memory
-  differ until the next save.
-- A failed save is only logged.
-Start: `Config.init(from:)`, `Rule` and `Action` in
-`Sources/GantryCore/Models.swift`; `JSONValue` there can carry what is not
-understood. Putting a skipped rule back in its old position is the hard part,
-because rule order decides which rule wins.
-Done: loading and saving a file written by a newer build leaves everything
-this build did not understand as it was, with tests.
+Left over from GAN-22, which made a save keep unknown keys, unknown action
+types and rules that could not be read.
+- A top-level setting with a value this build cannot read (`promptModifier`
+  with a key it does not know, `pickerOrder` or `rules` that is not a list, a
+  `defaultAction` of type `open` without a `bundleID`) loads as its default,
+  and the next save writes the default over it.
+- An entry of `pickerOverrides` or `handoffs` that is not true or false is
+  ignored, and the next save writes the file without it.
+- The problem sentences in `Config.init(from:)` say a rule "was skipped";
+  they could say it was kept. The alert built from them
+  (`partlyReadNotice` in `Sources/Gantry/AppState.swift`) has to change with
+  this entry, since it says a setting that could not be read is replaced.
+Start: `read` and `readSwitches` in `Config.init(from:)` in
+`Sources/GantryCore/Models.swift`. `ActionAsRead` shows the shape: keep the
+JSON beside the value it was read as, and write the JSON back for as long as
+the setting still has that value.
+Done: loading and saving a file whose settings a newer build wrote leaves
+their values as they were, with tests, and the alert says what is kept.
 
 ### GAN-31 The Intel half of the release has never been run
 
