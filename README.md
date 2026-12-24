@@ -67,9 +67,10 @@ was clicked in one of them. A rule can have only patterns, only source apps, or 
 | Domain          | `github.com`                    | that host and all its subdomains                  |
 | URL contains    | `/pull/`                        | the text anywhere in the URL                      |
 | URL starts with | `https://example.com/docs`      | URLs beginning with the text                      |
-| Wildcard        | `*.example.com`                 | host only (no `/` in the pattern)                 |
+| Wildcard        | `*.example.com`                 | host only (no `/`, `?` or `#` in the pattern)     |
 |                 | `example.com/admin/*`           | URL without its scheme                            |
 |                 | `http://*`                      | whole URL (pattern starts with a scheme)          |
+|                 | `*.example.com/*`               | as above, and the first `*` stays inside the host |
 | Regex           | `^https://[^/]+\.corp\.acme\.io/` | whole URL, exactly as it arrived                |
 
 Every kind ignores case. The details, for when a rule does not do what you expected:
@@ -89,11 +90,21 @@ Every kind ignores case. The details, for when a rule does not do what you expec
   host, end the pattern with a dot (`https://docs.`) or with the scheme (`https://`). Once the
   pattern has a `/` after the host it is a plain prefix: `https://example.com/docs` also
   matches `/docs-old` and `/docs.html`.
-- **Wildcard**: `*` matches any run of characters, `/` included, so `example.com/*` also
-  matches `example.com/a/b?c`. A pattern is a whole-URL pattern only when it starts with a
-  scheme (`https://…`, `*://…`); `example.com/login?next=https://*` is matched without the
-  link's scheme like any other pattern with a path. A host-only pattern sees the host alone,
-  so it cannot name a port.
+- **Wildcard**: `*` matches any run of characters. A pattern is a whole-URL pattern only when
+  it starts with a scheme (`https://…`, `*://…`); `example.com/login?next=https://*` is matched
+  without the link's scheme like any other pattern with a path. A host-only pattern sees the
+  host alone, so it cannot name a port.
+- **Wildcard, host and path**: a pattern is cut where its host ends, at the first `/`, `?` or
+  `#` after any scheme, and so is the link. What comes before the cut is matched against the
+  link's host (with its scheme, user name and port where the pattern gives them) and what
+  comes after against the path, query and fragment. So a `*` after the cut crosses `/`
+  (`example.com/*` matches `example.com/a/b?c`), and a `*` before it stops at the end of the
+  host: `*.example.com/*` matches `https://docs.example.com/a` and not
+  `https://evil.net/x.example.com/`. Two exceptions, neither of which names a site that
+  another could pass for. A host that is only `*` means any host and may run on into the
+  path, so `*/pull/*` and `https://*/pull/*` find `/pull/` at any depth. A `*` that ends a
+  pattern with no path runs to the end of the link, so `https://example.com*` matches
+  `https://example.com/docs`.
 - **URL starts with** and **Wildcard** patterns with a path are tried against the link as it
   arrived and against tidier spellings of it: without a user name, without the port, without
   the host's trailing dot, and with the `/` that a bare `https://example.com` leaves out. So
