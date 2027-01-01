@@ -7,6 +7,9 @@ struct BrowserOption: Identifiable, Hashable {
     let name: String
     let appURL: URL
 
+    enum ProfileIssue { case accessDenied, unreadable, malformed }
+    var profileIssue: ProfileIssue?
+
     var id: String { target.key }
     var icon: NSImage { NSWorkspace.shared.icon(forFile: appURL.path) }
 }
@@ -84,32 +87,29 @@ enum BrowserCatalog {
         }
     }
 
-    /// (directory name, display name) for each profile of a Chromium-family browser.
-    static func chromiumProfiles(bundleID: String) -> [(dir: String, name: String)] {
-        guard let rel = BundleID.value(for: bundleID, in: chromiumDataDirs) else { return [] }
-        let localState = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(rel).appendingPathComponent("Local State")
-        guard let data = try? Data(contentsOf: localState),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let profile = json["profile"] as? [String: Any],
-            let cache = profile["info_cache"] as? [String: Any]
-        else { return [] }
-        return cache.map { dir, info in
-            (dir, ((info as? [String: Any])?["name"] as? String) ?? dir)
-        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-
     static func options(alsoInclude extra: Set<String> = []) -> [BrowserOption] {
         var result: [BrowserOption] = []
         for (id, url) in installedBrowsers(alsoInclude: extra) {
             let name = appName(at: url)
-            result.append(BrowserOption(target: Target(bundleID: id), name: name, appURL: url))
-            let profiles = chromiumProfiles(bundleID: id)
+            var browser = BrowserOption(target: Target(bundleID: id), name: name, appURL: url)
+            var profiles: [BrowserProfile] = []
+            if let rel = BundleID.value(for: id, in: chromiumDataDirs) {
+                let localState = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                    .appendingPathComponent(rel).appendingPathComponent("Local State")
+                switch BrowserProfiles.read(from: localState) {
+                case .loaded(let found): profiles = found
+                case .missing: break  // A newly installed browser may never have run.
+                case .accessDenied: browser.profileIssue = .accessDenied
+                case .unreadable: browser.profileIssue = .unreadable
+                case .malformed: browser.profileIssue = .malformed
+                }
+            }
+            result.append(browser)
             if profiles.count > 1 {
                 for p in profiles {
                     result.append(
                         BrowserOption(
-                            target: Target(bundleID: id, profile: p.dir),
+                            target: Target(bundleID: id, profile: p.directory),
                             name: "\(name) — \(p.name)", appURL: url))
                 }
             }

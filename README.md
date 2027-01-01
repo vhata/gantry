@@ -65,7 +65,8 @@ When a script or app opens a sign-in page for you, choose **Ask for Next Link** 
 menu bar before starting the script or signing in. The menu-bar icon changes to a question
 mark. The next HTTP or HTTPS link Gantry receives from **any** app gets the picker, even if
 a rule would send it to your work browser. Pick your personal profile by name. If it isn't
-in the picker, switch it on in **Settings → Browsers** first.
+in the picker, switch it on in **Settings → Browsers** first. If the profile is
+[missing there too](#missing-browser-profiles), check the browser's access warning.
 
 Normal routing resumes as soon as that link arrives, even if you dismiss the picker.
 Opening a local file or using **Try a link** leaves the request in place. To cancel it,
@@ -217,6 +218,27 @@ log show --last 1h --predicate 'subsystem == "net.vhata.gantry"'
 ```
 
 Use `log stream` with the same predicate to watch lines as they happen.
+
+## Missing browser profiles
+
+Gantry lists individual profiles when it finds more than one in Chrome,
+Vivaldi, Brave, Edge or Chromium. Open the browser once, then click **Rescan**
+in **Gantry → Settings → Browsers**. The switch beside the browser controls
+whether it appears in the picker. You can leave it off and switch on just
+the profiles you want.
+
+If you see **Profile access denied**, click **Fix Access…** beside the
+browser, then **Open Files & Folders**. In **System Settings → Privacy &
+Security → Files & Folders**, expand **Gantry** and allow access to that
+browser's data. Return to the open Gantry sheet to rescan automatically.
+
+If access is already on after a Gantry update and **Rescan** still shows
+the warning, macOS may remember the old build. On macOS 27 or later,
+**Fix Access… → Reset App Data Permissions…** lets you clear **all** of
+Gantry's allow and deny decisions for reading other apps' data. This leaves
+your rules and browser data intact. After you confirm, Gantry rescans.
+Open **Files & Folders** again and allow each browser whose profiles you
+want to use.
 
 ## Desktop-app handoffs
 
