@@ -231,8 +231,10 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   `scripts/build-app.sh` or `install` still builds with warnings, so a new
   toolchain's deprecation warning cannot stop the owner installing a fix.
 - `build-app.sh` makes the universal executable by running
-  `swift build -c release --arch <arch>` twice and joining the results with
-  `lipo`; they land in `.build/<arch>-apple-macosx/release/`. Naming both
+  `swift build -c release --arch <arch> --scratch-path .build/<arch>` twice
+  and joining the results with `lipo`. Keep the scratch paths separate:
+  Swift 6.4's Swift Build puts both in `out/Products/Release/Gantry` under
+  the scratch path, so a shared path loses the first slice. Naming both
   architectures in one `swift build` is quicker but hands the build to
   `xcbuild`, which is part of Xcode: with only the Command Line Tools it
   fails with "xcbuild executable ... does not exist". Building from source

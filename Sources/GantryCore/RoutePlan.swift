@@ -14,6 +14,26 @@ public struct RoutePlan: Equatable, Sendable {
     public var resolution: Resolution
 }
 
+/// The menu's one-time choice lives only for this run of Gantry. Settings previews use
+/// Router.plan directly, so trying a URL there cannot spend the request.
+public struct RoutingSession: Sendable {
+    public var askForNextLink = false
+
+    public init() {}
+
+    /// Consume the request when the web link arrives, even if the picker is busy or the
+    /// modifier is also held. Opening a local file leaves the request in place.
+    public mutating func plan(
+        for incoming: URL, sourceApp: String?, modifierHeld: Bool, config: Config
+    ) -> RoutePlan {
+        let scheme = incoming.scheme?.lowercased()
+        let askOnce = askForNextLink && (scheme == "http" || scheme == "https")
+        if askOnce { askForNextLink = false }
+        return Router.plan(
+            for: incoming, sourceApp: sourceApp, forcePrompt: askOnce || modifierHeld, config: config)
+    }
+}
+
 extension Router {
     /// The one place that says what happens to a link, so that real routing and the tester in
     /// Settings cannot disagree. The order is fixed here:

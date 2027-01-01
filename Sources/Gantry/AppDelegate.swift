@@ -6,6 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let picker = PickerController()
     private lazy var settings = SettingsWindowController(state: state)
     private var statusItem: NSStatusItem!
+    private var routing = RoutingSession() {
+        didSet {
+            if routing.askForNextLink != oldValue.askForNextLink { updateStatusButton() }
+        }
+    }
     private var pending = PendingLinks()
     /// The link the picker is asking about right now.
     private var asking: URL?
@@ -23,9 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(
-            systemSymbolName: "arrow.triangle.branch",
-            accessibilityDescription: "Gantry")
+        updateStatusButton()
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -92,9 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         state.reloadIfChangedOnDisk()
         let config = state.config
-        // `Router.plan` is also what "Try a link" in Settings reports, so the two cannot disagree.
-        let plan = Router.plan(
-            for: original, sourceApp: source, forcePrompt: config.promptModifier.isHeld, config: config)
+        let plan = routing.plan(
+            for: original, sourceApp: source, modifierHeld: config.promptModifier.isHeld, config: config)
         let url = plan.url
         // A desktop app takes its own links when no rule claims them; if it isn't installed the
         // link is routed as usual.
@@ -218,9 +220,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Menu bar
 
+    private func updateStatusButton() {
+        let waiting = routing.askForNextLink
+        let label = waiting ? "Gantry will ask where to open the next web link" : "Gantry"
+        statusItem.button?.image = NSImage(
+            systemSymbolName: waiting ? "questionmark.circle.fill" : "arrow.triangle.branch",
+            accessibilityDescription: label)
+        statusItem.button?.toolTip = label
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         state.refresh()
         menu.removeAllItems()
+        let ask = NSMenuItem(
+            title: "Ask for Next Link", action: #selector(chooseAskForNextLink(_:)), keyEquivalent: "")
+        ask.target = self
+        ask.state = routing.askForNextLink ? .on : .off
+        menu.addItem(ask)
+        menu.addItem(.separator())
+
         // The default may be saved with its bundle identifier in another case. Its row holds the
         // saved action, found through the spelling the list uses, so that it is ticked rather
         // than added a second time and choosing it again leaves the file's spelling alone.
@@ -252,6 +270,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(settingsItem)
         menu.addItem(
             NSMenuItem(title: "Quit Gantry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc private func chooseAskForNextLink(_ sender: NSMenuItem) {
+        // Honour the choice shown, even if a link arrived while the menu was open.
+        routing.askForNextLink = sender.state == .off
     }
 
     @objc private func chooseDefault(_ sender: NSMenuItem) {

@@ -54,11 +54,22 @@ prompt.
 
 ## How a link is routed
 
-1. If the "always ask" modifier key (default: fn) is held, show the picker.
+1. If **Ask for Next Link** is on for a web link, or the "always ask" modifier key
+   (default: fn) is held, show the picker.
 2. Otherwise the first enabled rule that matches wins (top to bottom).
 3. Otherwise, if the link belongs to a desktop app whose handoff is switched on and the app is
    installed, it opens in that app (see [Desktop-app handoffs](#desktop-app-handoffs)).
 4. Otherwise the default action applies: a fixed browser, or the picker.
+
+When a script or app opens a sign-in page for you, choose **Ask for Next Link** in Gantry's
+menu bar before starting the script or signing in. The menu-bar icon changes to a question
+mark. The next HTTP or HTTPS link Gantry receives from **any** app gets the picker, even if
+a rule would send it to your work browser. Pick your personal profile by name. If it isn't
+in the picker, switch it on in **Settings → Browsers** first.
+
+Normal routing resumes as soon as that link arrives, even if you dismiss the picker.
+Opening a local file or using **Try a link** leaves the request in place. To cancel it,
+uncheck **Ask for Next Link** or quit Gantry.
 
 Rules and handoffs see the link after its tracking parameters have been removed, which is also
 the link that gets opened. While "Remove tracking parameters" is on in General, a pattern such
