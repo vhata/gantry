@@ -16,13 +16,14 @@ permissions:
 
 jobs:
   check:
-    runs-on: macos-15
+    name: Portable checks
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Install shellcheck
-        run: command -v shellcheck || brew install shellcheck
       - name: Toolchain
-        run: swift --version
+        run: |
+          swift --version
+          shellcheck --version
       - name: Check
-        run: ./scripts/check.sh
+        run: ./scripts/check.sh --portable
