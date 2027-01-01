@@ -452,6 +452,8 @@ private struct RuleEditor: View {
 private struct BrowsersTab: View {
     @EnvironmentObject var state: AppState
 
+    @State private var blockedBrowser: BrowserOption?
+
     var body: some View {
         // The number key that picks each switched-on entry, as the picker will show it.
         let shown = state.pickerOptions.map(\.id)
@@ -462,7 +464,25 @@ private struct BrowsersTab: View {
                 ForEach(state.options) { option in
                     HStack {
                         Image(nsImage: option.icon).resizable().frame(width: 24, height: 24)
-                        Text(option.name)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.name)
+                            if let issue = option.profileIssue {
+                                HStack {
+                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                                    switch issue {
+                                    case .accessDenied:
+                                        Text("Profile access denied.")
+                                        Button("Fix Access…") { blockedBrowser = option }
+                                            .buttonStyle(.link)
+                                    case .unreadable:
+                                        Text("Couldn’t read profiles. Open the browser, then click Rescan.")
+                                    case .malformed:
+                                        Text("Unrecognized profile data. Restart the browser, then click Rescan.")
+                                    }
+                                }
+                                .font(.caption)
+                            }
+                        }
                         Spacer()
                         if let index = shown.firstIndex(of: option.id), index < 9 {
                             Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -493,6 +513,9 @@ private struct BrowsersTab: View {
                     keys.move(fromOffsets: offsets, toOffset: destination)
                     state.setOrder(keys)
                 }
+            }
+            .sheet(item: $blockedBrowser) { browser in
+                ProfileAccessView(browser: browser)
             }
             Divider()
             HStack {

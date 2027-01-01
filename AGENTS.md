@@ -88,6 +88,25 @@ and include its ID in the commit message.
   document support. Browsers are told apart by declaring the `file` URL scheme
   (`AppClassifier`). A browser that fails that test can be added by hand in
   the Browsers tab.
+- If Browsers lists only the generic app for a Chromium browser with multiple
+  profiles, check the installed Gantry process's access to `Local State`.
+  On macOS 27.3.1 the kernel logged `Gantry for AppProtection` and a denial
+  for Chrome's file even though the same catalog code run from Terminal
+  read both profiles. `BrowserProfiles.read` distinguishes denied reads from
+  missing or malformed files. Only a denial offers **Fix Access…**. Check
+  System Settings → Privacy & Security → Files & Folders → Gantry for access
+  to the browser's data. Picker switches cannot restore missing catalog rows.
+- If that switch is on but access still fails after an update, check the
+  `tccd` info log for the same request. On macOS 27.3.1 it recorded Allowed,
+  then rejected the installed build against a different `cdhash` with
+  status `-67050`. Compare with `codesign -d -r- /Applications/Gantry.app`.
+  An ad-hoc build's identity can change even with the same bundle ID.
+  A targeted reset (`tccutil reset SystemPolicyAppDataDetailed net.vhata.gantry`)
+  clears Gantry's access decisions for all other apps' data. Get permission
+  first. It does not grant access. The owner confirmed recovery with this
+  reset, a scan to register the installed build's request, allowing the
+  browser in Files & Folders and another scan. Keep the in-app reset behind
+  confirmation and unavailable in `GANTRY_CONFIG_DIR` runs.
 - Discord, Spotify, Music, the App Store and WhatsApp do not claim their web
   domains as universal links on macOS (no `applinks:` entry in their
   signatures), so
