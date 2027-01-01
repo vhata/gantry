@@ -21,6 +21,59 @@ private let newsletterRule = Rule(
     name: "Newsletter", patterns: [URLPattern(kind: .contains, value: "utm_source=newsletter")],
     action: .open(work))
 
+@Test func askForNextLinkOverridesASignInRuleOnce() {
+    let link = u("https://login.example.com/start?state=a%2Bb&redirect_uri=https%3A%2F%2Fexample.com&utm_source=app")
+    let rule = Rule(patterns: [URLPattern(kind: .domain, value: "example.com")], action: .open(work))
+    let settings = config(stripTracking: true, rules: [rule])
+    var session = RoutingSession()
+    session.askForNextLink = true
+
+    // A preview shows the usual rule without taking the script's turn.
+    #expect(Router.plan(for: link, sourceApp: nil, config: settings).resolution.rule == rule)
+    let first = session.plan(for: link, sourceApp: nil, modifierHeld: false, config: settings)
+    #expect(first.resolution == Resolution(action: .prompt, rule: nil))
+    #expect(
+        first.url.absoluteString == "https://login.example.com/start?state=a%2Bb&redirect_uri=https%3A%2F%2Fexample.com"
+    )
+    #expect(!session.askForNextLink)
+
+    let second = session.plan(for: link, sourceApp: nil, modifierHeld: false, config: settings)
+    #expect(second.resolution == Resolution(action: .open(work), rule: rule))
+}
+
+@Test func askForNextLinkSkipsFilesAndOverridesOneDesktopHandoff() {
+    let settings = config(stripTracking: false, handoffs: [.discord])
+    var session = RoutingSession()
+    session.askForNextLink = true
+    let file = session.plan(for: u("file:///tmp/page.html"), sourceApp: nil, modifierHeld: false, config: settings)
+    #expect(file.resolution.action == .open(home))
+    #expect(session.askForNextLink)
+
+    let link = u("https://discord.com/channels/1/2")
+    let first = session.plan(for: link, sourceApp: "com.example.app", modifierHeld: false, config: settings)
+    #expect(first.handoff == nil)
+    #expect(first.resolution.action == .prompt)
+    let second = session.plan(for: link, sourceApp: "com.example.app", modifierHeld: false, config: settings)
+    #expect(second.handoff?.app == .discord)
+}
+
+@Test func askForNextLinkCanBeCancelledAndStillCountsWhenTheKeyIsHeld() {
+    let settings = config(stripTracking: false)
+    let link = u("HTTP://example.com/")
+    var session = RoutingSession()
+    session.askForNextLink = true
+    session.askForNextLink = false
+    let cancelled = session.plan(for: link, sourceApp: nil, modifierHeld: false, config: settings)
+    #expect(cancelled.resolution.action == .open(home))
+
+    session.askForNextLink = true
+    let both = session.plan(for: link, sourceApp: nil, modifierHeld: true, config: settings)
+    #expect(both.resolution.action == .prompt)
+    #expect(!session.askForNextLink)
+    let key = session.plan(for: link, sourceApp: nil, modifierHeld: true, config: settings)
+    #expect(key.resolution.action == .prompt)
+}
+
 @Test func rulesSeeTheLinkAfterTrackingParametersAreRemoved() {
     let link = u("https://example.com/post?id=7&utm_source=newsletter")
     let plan = Router.plan(

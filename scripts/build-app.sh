@@ -19,8 +19,11 @@ if [ "${GANTRY_WARNINGS_AS_ERRORS:-}" = 1 ]; then
 fi
 slices=()
 for arch in arm64 x86_64; do
-  swift build -c release --arch "$arch" ${flags[@]+"${flags[@]}"}
-  slices+=("$(swift build -c release --arch "$arch" --show-bin-path)/Gantry")
+  # Swift Build uses the same Products/Release path for both architectures.
+  # Keep the first executable intact while the second one builds.
+  build=(swift build -c release --arch "$arch" --scratch-path ".build/$arch")
+  "${build[@]}" ${flags[@]+"${flags[@]}"}
+  slices+=("$("${build[@]}" --show-bin-path)/Gantry")
 done
 
 rm -rf "$APP"
