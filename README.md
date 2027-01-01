@@ -320,8 +320,15 @@ a new app, so click **Make Default…** again, then quit and delete the old
     ./scripts/build-app.sh   # release .app in build/, for Apple silicon and Intel
     ./scripts/package.sh     # that app zipped for a release, in build/
     ./scripts/format.sh      # reformat the Swift sources
-    ./scripts/check.sh       # every check; run before committing
+    ./scripts/check.sh       # full macOS checks before committing
+    ./scripts/check.sh --portable  # Linux CI checks
     ./scripts/screenshots.sh # regenerate the pictures above from made-up rules
+
+GitHub Actions runs the portable checks on Ubuntu for pull requests and pushes to
+`main`. They run ShellCheck, check logging and Swift formatting, and build
+`GantryCore` with warnings treated as errors. Run `./scripts/check.sh` on a Mac
+before committing to also build the app, run the unit and installer tests, and
+verify the signed universal bundle.
 
 `Sources/GantryCore` holds the pure logic (models, matcher, router, handoffs, cleaner);
 `Sources/Gantry` is the AppKit/SwiftUI app.

@@ -215,9 +215,12 @@ the first failing step and names it:
    that each start on the macOS in `LSMinimumSystemVersion`, icon and
    signature
 
-CI runs this same script on every pull request and every push to `main`
-([workflow](.github/workflows/ci.yml)), so a red CI run should never be news.
-Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
+On every pull request and push to `main`, [Linux CI](.github/workflows/ci.yml)
+runs `./scripts/check.sh --portable`. This runs steps 1–3 and builds only
+`GantryCore` with warnings treated as errors. Always run the full
+`./scripts/check.sh` locally on macOS before committing. Include its result
+in the PR description. The app uses AppKit, the tests exercise macOS
+Foundation behavior, and the install tests rely on macOS process paths.
 
 - To run only the tests, use `scripts/test.sh` rather than `swift test`. With
   only the Command Line Tools installed, Swift Testing is not on the default
@@ -256,7 +259,8 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   version follows the Swift toolchain, so a newer toolchain can disagree with
   CI's. If the two differ, CI's verdict stands.
 - A new kind of check goes in its own script under `scripts/` and is added to
-  `check.sh`, so people, hooks and CI all run the same thing.
+  `check.sh`. Put shared checks before the portable exit so the workflow
+  stays a thin caller.
 - `check.sh` cannot see the UI. Anything visual is checked by running the app
   from `build/`, or reported as unchecked.
 
@@ -284,9 +288,6 @@ Keep the workflow a thin caller: new checks go in `check.sh`, not in the YAML.
   `main` (`gh pr edit <n> --base main`); otherwise GitHub closes the child and
   it cannot be reopened. Prefer independent branches unless the changes truly
   depend on each other.
-- A CI run that ends as failed with a cancelled job and no failed step never
-  got a macOS runner: the job annotation says "not acquired by Runner". Re-run
-  it; it says nothing about the code.
 - Merging, force-pushing and changing repository settings are the owner's.
   Commit messages carry no `Co-Authored-By` trailer.
 

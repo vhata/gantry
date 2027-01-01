@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.." || exit 1
 INSTALL=$PWD/scripts/install-app.sh
 work=$(cd "$(mktemp -d)" && pwd -P)
 pids=()
-# shellcheck disable=SC2329 # run by the EXIT trap
+# shellcheck disable=SC2317,SC2329 # run by the EXIT trap
 cleanup() {
   [ "${#pids[@]}" -gt 0 ] && kill -9 "${pids[@]}" 2>/dev/null
   chmod -R u+rwx "$work" 2>/dev/null
