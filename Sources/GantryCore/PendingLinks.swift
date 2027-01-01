@@ -5,10 +5,12 @@ import Foundation
 public struct PendingLink: Equatable, Sendable {
     public var url: URL
     public var note: String?
+    public var discordPrompt: DiscordPrompt?
 
-    public init(url: URL, note: String? = nil) {
+    public init(url: URL, note: String? = nil, discordPrompt: DiscordPrompt? = nil) {
         self.url = url
         self.note = note
+        self.discordPrompt = discordPrompt
     }
 }
 
@@ -22,8 +24,8 @@ public struct PendingLinks: Equatable, Sendable {
     public var isEmpty: Bool { links.isEmpty }
 
     /// Queues a newly arrived link behind the ones already waiting.
-    public mutating func add(_ url: URL, note: String? = nil) {
-        links.append(PendingLink(url: url, note: note))
+    public mutating func add(_ url: URL, note: String? = nil, discordPrompt: DiscordPrompt? = nil) {
+        links.append(PendingLink(url: url, note: note, discordPrompt: discordPrompt))
     }
 
     /// Puts back a link the user already answered but that did not open. It goes to the front,

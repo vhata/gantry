@@ -8,6 +8,23 @@ enum HandoffLauncher {
         handoff.bundleIDs.lazy.compactMap(BrowserCatalog.appURL(bundleID:)).first
     }
 
+    static func name(for handoff: Handoff) -> String {
+        if handoff.app == .discord,
+            let id = handoff.bundleIDs.first(where: { BrowserCatalog.appURL(bundleID: $0) != nil })
+                ?? handoff.bundleIDs.first,
+            let client = DiscordClient.allCases.first(where: { BundleID.same($0.bundleID, id) })
+        {
+            return client.title
+        }
+        return handoff.app.title
+    }
+
+    static var discordOptions: [PickerOption] {
+        DiscordClient.allCases.compactMap { client in
+            BrowserCatalog.appURL(bundleID: client.bundleID).map { .discord(client, $0) }
+        }
+    }
+
     static func isInstalled(_ handoff: Handoff) -> Bool { appURL(for: handoff) != nil }
 
     static func isInstalled(_ app: HandoffApp) -> Bool {
@@ -35,6 +52,28 @@ struct HandoffSettings: View {
     var body: some View {
         Form {
             switches
+            if state.config.isHandoffEnabled(.discord) {
+                Section {
+                    Toggle("Ask when ambiguous", isOn: $state.config.askForDiscordApp)
+                    if state.config.askForDiscordApp {
+                        ForEach(state.config.discordServers.keys.sorted(), id: \.self) { server in
+                            HStack {
+                                Text("Server " + server).monospacedDigit()
+                                Spacer()
+                                Text(state.config.discordServers[server]?.title ?? "").foregroundStyle(.secondary)
+                                Button("Forget") { state.config.discordServers.removeValue(forKey: server) }
+                                    .accessibilityLabel("Forget server " + server)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Discord")
+                } footer: {
+                    Text(
+                        "Canary links use Discord Canary. Ask which app to use for other links, including DMs. You can remember an app for each server."
+                    )
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -49,7 +88,13 @@ struct HandoffSettings: View {
                         set: { state.config.setHandoff(app, enabled: $0) })
                 ) {
                     Text(app.title)
-                    Text(installed ? app.summary : "Not installed, so these links are routed as usual.")
+                    if installed {
+                        Text(app.summary)
+                    } else if app == .discord && state.config.askForDiscordApp && state.config.isHandoffEnabled(app) {
+                        Text("Neither Discord app is installed. Gantry will ask you to choose a browser.")
+                    } else {
+                        Text("Not installed, so these links are routed as usual.")
+                    }
                 }
             }
         } header: {

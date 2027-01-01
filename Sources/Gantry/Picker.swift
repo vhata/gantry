@@ -1,18 +1,44 @@
 import AppKit
+import GantryCore
 import SwiftUI
+
+enum PickerOption {
+    case browser(BrowserOption)
+    case discord(DiscordClient, URL)
+    case chooseBrowser
+
+    var name: String {
+        switch self {
+        case .browser(let option): return option.name
+        case .discord(let client, _): return client.title
+        case .chooseBrowser: return "Choose Browser…"
+        }
+    }
+
+    var icon: Image {
+        switch self {
+        case .browser(let option): return Image(nsImage: option.icon)
+        case .discord(_, let app): return Image(nsImage: NSWorkspace.shared.icon(forFile: app.path))
+        case .chooseBrowser: return Image(systemName: "globe")
+        }
+    }
+}
 
 final class PickerModel: ObservableObject {
     let url: URL
     /// Why the user is being asked, when it isn't simply that a rule or the default says so.
     let note: String?
-    let options: [BrowserOption]
+    let options: [PickerOption]
     @Published var selected = 0
-    var onPick: (BrowserOption) -> Void = { _ in }
+    let canRemember: Bool
+    @Published var remember = false
+    var onPick: (PickerOption) -> Void = { _ in }
 
-    init(url: URL, note: String? = nil, options: [BrowserOption]) {
+    init(url: URL, note: String? = nil, options: [PickerOption], canRemember: Bool) {
         self.url = url
         self.note = note
         self.options = options
+        self.canRemember = canRemember
     }
 
     func pick(_ index: Int) {
@@ -48,10 +74,10 @@ struct PickerView: View {
 
             Divider().padding(.vertical, 4)
 
-            ForEach(Array(model.options.enumerated()), id: \.element.id) { index, option in
+            ForEach(Array(model.options.enumerated()), id: \.offset) { index, option in
                 let isSelected = index == model.selected
                 HStack(spacing: 8) {
-                    Image(nsImage: option.icon).resizable().frame(width: 24, height: 24)
+                    option.icon.resizable().frame(width: 24, height: 24)
                     Text(option.name).lineLimit(1)
                     Spacer(minLength: 12)
                     if index < 9 {
@@ -71,6 +97,13 @@ struct PickerView: View {
             }
 
             Divider().padding(.vertical, 4)
+
+            if model.canRemember {
+                Toggle("Remember app for this server", isOn: $model.remember)
+                    .toggleStyle(.checkbox)
+                    .help("Press Space to remember a Discord app. Choosing a browser applies only to this link.")
+                    .padding(.horizontal, 8).padding(.bottom, 4)
+            }
 
             Text("↩ open  ·  ⌘C copy link  ·  esc cancel")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -106,7 +139,7 @@ private final class PickerPanel: NSPanel {
 
 /// How a picker ended.
 enum PickerOutcome {
-    case picked(BrowserOption)
+    case picked(PickerOption, remember: Bool)
     /// Esc.
     case cancelled
     /// ⌘C: the link is on the clipboard.
@@ -130,12 +163,17 @@ final class PickerController: NSObject {
 
     /// The caller must not show a second picker while one is up (`isShowing`); if it does, the
     /// first one ends as `.cancelled` so that its link is still accounted for.
-    func show(url: URL, note: String? = nil, options: [BrowserOption], completion: @escaping (PickerOutcome) -> Void) {
+    func show(
+        url: URL, note: String? = nil, options: [PickerOption], canRemember: Bool = false,
+        completion: @escaping (PickerOutcome) -> Void
+    ) {
         finish(.cancelled)
         self.completion = completion
 
-        let model = PickerModel(url: url, note: note, options: options)
-        model.onPick = { [weak self] option in self?.finish(.picked(option)) }
+        let model = PickerModel(url: url, note: note, options: options, canRemember: canRemember)
+        model.onPick = { [weak self, weak model] option in
+            self?.finish(.picked(option, remember: model?.remember == true))
+        }
 
         let host = NSHostingView(rootView: PickerView(model: model))
         let size = host.fittingSize
@@ -198,6 +236,7 @@ final class PickerController: NSObject {
             return false
         }
         switch event.keyCode {
+        case 49 where model.canRemember && mods.isEmpty: model.remember.toggle()  // space
         case 53: finish(.cancelled)  // esc
         case 36, 76: model.pick(model.selected)  // return, enter
         case 125, 48: model.move(1)  // down, tab

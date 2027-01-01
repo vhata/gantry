@@ -28,7 +28,7 @@ public enum HandoffApp: String, CaseIterable, Sendable {
     /// Bundle IDs that can take the link, in order of preference.
     public var bundleIDs: [String] {
         switch self {
-        case .discord: return ["com.hnc.Discord", "com.hnc.DiscordCanary"]
+        case .discord: return DiscordClient.allCases.map(\.bundleID)
         case .spotify: return ["com.spotify.client"]
         case .appleMusic: return ["com.apple.Music"]
         case .appStore: return ["com.apple.AppStore"]
@@ -44,6 +44,35 @@ public struct Handoff: Equatable, Sendable {
     public var url: URL
     /// Apps to try, first installed one wins. Usually `app.bundleIDs`.
     public var bundleIDs: [String]
+    /// Only the validated server segment of a Discord link. DMs have no server.
+    var discordServerID: String?
+}
+
+extension DiscordClient {
+    public var title: String { self == .discord ? "Discord" : "Discord Canary" }
+    public var bundleID: String { self == .discord ? "com.hnc.Discord" : "com.hnc.DiscordCanary" }
+}
+
+/// Keep the rewritten address separate from the web link offered to browsers and copied by ⌘C.
+public struct DiscordPrompt: Equatable, Sendable {
+    public let url: URL
+    public let serverID: String?
+
+    public func handoff(to client: DiscordClient) -> Handoff {
+        Handoff(app: .discord, url: url, bundleIDs: [client.bundleID], discordServerID: serverID)
+    }
+
+    /// Another picker may already have saved this server while this link was queued.
+    public func canRemember(in config: Config) -> Bool {
+        guard let serverID else { return false }
+        return config.isHandoffEnabled(.discord) && config.askForDiscordApp && config.discordServers[serverID] == nil
+    }
+
+    /// Called after a successful launch. An edit made while the picker was open wins.
+    public func remember(_ client: DiscordClient, in config: inout Config) {
+        guard let serverID, canRemember(in: config) else { return }
+        config.discordServers[serverID] = client
+    }
 }
 
 public enum HandoffRewriter {
@@ -92,16 +121,14 @@ public enum HandoffRewriter {
     /// placeholder. Invites, marketing pages, the developer portal and so on stay in the browser.
     private static func discord(_ segments: [String], canary: Bool) -> Handoff? {
         guard segments.count >= 2, segments.count <= 4, segments[0] == "channels",
-            segments[1] == "@me" || isSnowflake(segments[1]),
-            segments.dropFirst(2).allSatisfy(isSnowflake),
+            segments[1] == "@me" || DiscordClient.isSnowflake(segments[1]),
+            segments.dropFirst(2).allSatisfy(DiscordClient.isSnowflake),
             let url = URL(string: "discord://-/" + segments.joined(separator: "/"))
         else { return nil }
         let ids = HandoffApp.discord.bundleIDs
-        return Handoff(app: .discord, url: url, bundleIDs: canary ? Array(ids.reversed()) : ids)
-    }
-
-    private static func isSnowflake(_ s: String) -> Bool {
-        !s.isEmpty && s.count <= 20 && s.allSatisfy { $0.isASCII && $0.isNumber }
+        return Handoff(
+            app: .discord, url: url, bundleIDs: canary ? Array(ids.reversed()) : ids,
+            discordServerID: segments[1] == "@me" ? nil : segments[1])
     }
 
     // MARK: Spotify
@@ -207,16 +234,25 @@ extension Router {
         guard !forcePrompt, firstMatchingRule(url: url, sourceApp: sourceApp, config: config) == nil else {
             return nil
         }
-        return handoffWhenNoRuleMatches(url: url, sourceApp: sourceApp, config: config)
+        return desktopRoute(url: url, sourceApp: sourceApp, config: config)?.handoff
     }
 
-    /// What `handoff` answers when the picker is not forced and no rule matches the link.
-    static func handoffWhenNoRuleMatches(url: URL, sourceApp: String?, config: Config) -> Handoff? {
+    /// Called only when the picker is not forced and no rule has claimed the link.
+    static func desktopRoute(url: URL, sourceApp: String?, config: Config) -> DesktopRoute? {
         guard let handoff = HandoffRewriter.handoff(for: url), config.isHandoffEnabled(handoff.app) else {
             return nil
         }
         // An app that sends out one of its own links wants a browser; sending it back would loop.
         if let sourceApp, BundleID.contains(sourceApp, in: handoff.app.bundleIDs) { return nil }
-        return handoff
+        guard handoff.app == .discord, config.askForDiscordApp else { return .open(handoff) }
+        let prompt = DiscordPrompt(url: handoff.url, serverID: handoff.discordServerID)
+        // Only an explicit Canary host puts Canary first in the rewriter's list.
+        if let first = handoff.bundleIDs.first, BundleID.same(first, DiscordClient.canary.bundleID) {
+            return .open(prompt.handoff(to: .canary))
+        }
+        if let server = prompt.serverID, let client = config.discordServers[server] {
+            return .open(prompt.handoff(to: client))
+        }
+        return .ask(prompt)
     }
 }

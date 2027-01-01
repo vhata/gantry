@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     private var pending = PendingLinks()
+    private var openingSelection = false
     /// The link the picker is asking about right now.
     private var asking: URL?
     private var menuActions: [Action] = []
@@ -98,10 +99,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let plan = routing.plan(
             for: original, sourceApp: source, modifierHeld: config.promptModifier.isHeld, config: config)
         let url = plan.url
+        if let prompt = plan.discordPrompt {
+            pending.add(url, discordPrompt: prompt)
+            showNextPicker()
+            return
+        }
         // A desktop app takes its own links when no rule claims them; if it isn't installed the
         // link is routed as usual.
         if let handoff = plan.handoff {
-            let name = handoff.app.title
+            let name = HandoffLauncher.name(for: handoff)
             let started = HandoffLauncher.open(handoff) { [weak self] error in
                 guard let self, let error else { return }
                 // The app was found but did not take the link: route it as if there were no handoff.
@@ -111,6 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.deliver(url, plan.resolution, note: "\(name) could not open this link.")
             }
             if started { return }
+            deliver(url, plan.resolution, note: "\(name) is not available.")
+            return
         }
         deliver(url, plan.resolution)
     }
@@ -141,42 +149,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func showNextPicker() {
-        guard !picker.isShowing, let link = pending.next() else { return }
+        guard !picker.isShowing, !openingSelection, let link = pending.next() else { return }
         let url = link.url
         var note = link.note
-        state.refresh()
-        var options = state.pickerOptions
+        var options: [PickerOption] = []
+        if link.discordPrompt != nil {
+            options = HandoffLauncher.discordOptions
+            if options.isEmpty {
+                note = "No Discord app is available. Choose a browser."
+            } else {
+                options.append(.chooseBrowser)
+            }
+        }
+        let canRemember = !options.isEmpty && link.discordPrompt?.canRemember(in: state.config) == true
         if options.isEmpty {
-            // Nothing is switched on for the picker. Offer every browser rather than nothing.
-            options = state.options
-            let explanation = "No browsers are switched on for the picker, so all of them are listed."
-            note = note.map { "\($0) \(explanation)" } ?? explanation
+            state.refresh()
+            options = state.pickerOptions.map(PickerOption.browser)
+            if options.isEmpty {
+                // Nothing is switched on for the picker. Offer every browser rather than nothing.
+                options = state.options.map(PickerOption.browser)
+                let explanation = "No browsers are switched on for the picker, so all of them are listed."
+                note = note.map { "\($0) \(explanation)" } ?? explanation
+            }
         }
         guard !options.isEmpty else {
-            reportNoBrowsers(for: [url] + pending.removeAll().map(\.url))
+            // A later link may still be able to open in a desktop app.
+            reportNoBrowsers(for: [url])
+            DispatchQueue.main.async { self.showNextPicker() }
             return
         }
         asking = url
-        picker.show(url: url, note: note, options: options) { [weak self] outcome in
+        picker.show(url: url, note: note, options: options, canRemember: canRemember) { [weak self] outcome in
             guard let self else { return }
             self.asking = nil
             switch outcome {
-            case .picked(let option):
-                // The next picker waits for this launch to be reported. Shown any sooner, it
-                // would lose the keyboard to the browser as that comes to the front.
-                let started = Launcher.open(url, target: option.target) { [weak self] error in
-                    guard let self else { return }
-                    if let error {
-                        log(
-                            "\(option.name) failed to open \(IncomingLink.forLog(url.absoluteString)): "
-                                + "\(error.localizedDescription). Asking again.")
-                        self.pending.offerAgain(url, note: "\(option.name) could not open this link.")
-                    }
-                    self.showNextPicker()
-                }
-                if started { return }
-                log("\(option.name) is not available for \(IncomingLink.forLog(url.absoluteString)). Asking again.")
-                self.pending.offerAgain(url, note: "\(option.name) is not available.")
+            case .picked(let option, let remember):
+                self.openSelection(option, for: link, remember: remember)
+                return
             case .cancelled:
                 logDropped(url.absoluteString, because: "cancelled in the picker")
                 self.giveFocusBack()
@@ -186,6 +195,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             case .clickedAway:
                 logDropped(url.absoluteString, because: "the picker was dismissed by a click elsewhere")
             }
+            DispatchQueue.main.async { self.showNextPicker() }
+        }
+    }
+
+    /// Wait for the launch before showing another picker or remembering an app. A failed
+    /// launch reoffers the web URL to browsers, never a discord: URL or a different account.
+    private func openSelection(_ option: PickerOption, for link: PendingLink, remember: Bool) {
+        let url = link.url
+        openingSelection = true
+        let completion: (Error?) -> Void = { [weak self] error in
+            guard let self else { return }
+            self.openingSelection = false
+            if error != nil {
+                log("\(option.name) failed to open \(IncomingLink.forLog(url.absoluteString)). Asking again.")
+                self.pending.offerAgain(url, note: "\(option.name) could not open this link.")
+            } else if remember, case .discord(let client, _) = option {
+                self.state.reloadIfChangedOnDisk()
+                link.discordPrompt?.remember(client, in: &self.state.config)
+            }
+            self.showNextPicker()
+        }
+        let started: Bool
+        switch option {
+        case .browser(let browser):
+            started = Launcher.open(url, target: browser.target, completion: completion)
+        case .discord(let client, _):
+            if let prompt = link.discordPrompt {
+                started = HandoffLauncher.open(prompt.handoff(to: client), completion: completion)
+            } else {
+                started = false
+            }
+        case .chooseBrowser:
+            openingSelection = false
+            pending.offerAgain(url)
+            DispatchQueue.main.async { self.showNextPicker() }
+            return
+        }
+        if !started {
+            openingSelection = false
+            log("\(option.name) is not available for \(IncomingLink.forLog(url.absoluteString)). Asking again.")
+            pending.offerAgain(url, note: "\(option.name) is not available.")
             DispatchQueue.main.async { self.showNextPicker() }
         }
     }

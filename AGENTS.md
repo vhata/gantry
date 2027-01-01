@@ -186,6 +186,12 @@ and include its ID in the commit message.
   in `docs/demo-config.json`. Never capture the owner's real settings: their
   rules name the sites and tools they use. Rerun the script when the picker or
   the Rules tab changes.
+- For desktop handoff tests with stand-in apps, use an isolated guest without
+  the real clients. On macOS 27.3.1, `lsregister` listed stand-ins under
+  `/private/tmp` but `NSWorkspace.urlForApplication(withBundleIdentifier:)`
+  did not find them there. Registering them in a scratch folder under the
+  guest home worked. Check the resolved paths before sending a synthetic
+  link and unregister the stand-ins when finished.
 
 ## Before committing
 
