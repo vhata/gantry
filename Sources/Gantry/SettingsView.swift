@@ -109,11 +109,21 @@ private struct GeneralTab: View {
         let result = plan.resolution
         let via = result.rule.map { "Rule “\($0.name)”" } ?? "No rule matches (default)"
         let usual = "\(via) → \(state.name(for: result.action))."
-        if let handoff = plan.handoff {
+        if plan.discordPrompt != nil {
+            let apps = HandoffLauncher.discordOptions.map(\.name)
             lines.append(
-                HandoffLauncher.isInstalled(handoff)
-                    ? "No rule matches → handed to \(handoff.app.title) as \(handoff.url.absoluteString)."
-                    : "\(handoff.app.title) is not installed, so the link is routed as usual. \(usual)")
+                apps.isEmpty
+                    ? "No Discord app is installed. The browser picker opens."
+                    : "Ask where to open the link → " + (apps + ["Choose Browser…"]).joined(separator: ", "))
+        } else if let handoff = plan.handoff {
+            let name = HandoffLauncher.name(for: handoff)
+            if HandoffLauncher.isInstalled(handoff) {
+                lines.append("No rule matches → handed to \(name) as \(handoff.url.absoluteString).")
+            } else {
+                lines.append(
+                    "\(name) is not installed. Gantry will use this action instead → \(state.name(for: result.action))."
+                )
+            }
         } else {
             lines.append(usual)
         }

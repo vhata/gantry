@@ -1,5 +1,22 @@
 import Foundation
 
+enum DesktopRoute: Equatable, Sendable {
+    case open(Handoff)
+    case ask(DiscordPrompt)
+
+    var app: HandoffApp {
+        switch self {
+        case .open(let handoff): return handoff.app
+        case .ask: return .discord
+        }
+    }
+
+    var handoff: Handoff? {
+        if case .open(let handoff) = self { return handoff }
+        return nil
+    }
+}
+
 /// Everything decided about an incoming link before anything is launched.
 public struct RoutePlan: Equatable, Sendable {
     /// The link as rules saw it and as a browser will be given it: the incoming link, minus its
@@ -7,9 +24,14 @@ public struct RoutePlan: Equatable, Sendable {
     public var url: URL
     /// Whether tracking parameters were taken off the incoming link to make `url`.
     public var removedTracking: Bool
+    var desktop: DesktopRoute?
+    public var discordPrompt: DiscordPrompt? {
+        if case .ask(let prompt) = desktop { return prompt }
+        return nil
+    }
     /// The desktop app to try first, or nil. The caller checks that the app is installed and
     /// otherwise carries on with `resolution`.
-    public var handoff: Handoff?
+    public var handoff: Handoff? { desktop?.handoff }
     /// Where the link goes when there is no handoff or its app is not installed.
     public var resolution: Resolution
 }
@@ -56,14 +78,19 @@ extension Router {
         let removedTracking = url != incoming
         if forcePrompt {
             return RoutePlan(
-                url: url, removedTracking: removedTracking, handoff: nil,
+                url: url, removedTracking: removedTracking, desktop: nil,
                 resolution: Resolution(action: .prompt, rule: nil))
         }
         let matched = firstMatchingRule(url: url, sourceApp: sourceApp, config: config)
-        return RoutePlan(
-            url: url,
-            removedTracking: removedTracking,
-            handoff: matched == nil ? handoffWhenNoRuleMatches(url: url, sourceApp: sourceApp, config: config) : nil,
-            resolution: resolution(matched: matched, config: config))
+        let desktop = matched == nil ? desktopRoute(url: url, sourceApp: sourceApp, config: config) : nil
+        // If a specific Discord client is missing or fails, let the user pick a browser.
+        // Opening another account automatically could expose a private link there.
+        let fallback: Resolution
+        if config.askForDiscordApp, desktop?.app == .discord {
+            fallback = Resolution(action: .prompt, rule: nil)
+        } else {
+            fallback = resolution(matched: matched, config: config)
+        }
+        return RoutePlan(url: url, removedTracking: removedTracking, desktop: desktop, resolution: fallback)
     }
 }

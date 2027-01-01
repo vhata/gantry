@@ -260,6 +260,10 @@ public struct UnreadSettings: Hashable, Sendable {
     /// Entries of `handoffs` that are not true or false, by key. Each is written back until
     /// `handoffs` has an entry with that key.
     public var handoffEntries: [String: JSONValue] = [:]
+    public var askForDiscordApp: AsRead<Bool>?
+    /// The whole setting when it was not an object, or individual entries we could not use.
+    public var discordServers: AsRead<[String: JSONValue]>?
+    public var discordServerEntries: [String: JSONValue] = [:]
 
     public init() {}
 }
@@ -332,6 +336,15 @@ private struct SwitchesOnDisk: Encodable {
     }
 }
 
+public enum DiscordClient: String, Codable, CaseIterable, Sendable {
+    case discord, canary
+
+    /// Discord uses decimal identifiers for servers, channels and messages.
+    static func isSnowflake(_ id: String) -> Bool {
+        !id.isEmpty && id.count <= 20 && id.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+}
+
 public enum ModifierKey: String, Codable, CaseIterable, Sendable {
     case none, function, shift, option, control, command
 
@@ -361,6 +374,10 @@ public struct Config: Codable, Equatable, Sendable {
     public var pickerOrder: [String] = []
     /// HandoffApp.rawValue -> hand matching links to that desktop app. Missing = off.
     public var handoffs: [String: Bool] = [:]
+    /// Ask which Discord app to use for a link that does not specify one.
+    public var askForDiscordApp = false
+    /// Discord server ID -> the app chosen for that server.
+    public var discordServers: [String: DiscordClient] = [:]
     /// Top-level keys in the file that this build does not know, kept so that saving writes them
     /// back. They are most likely settings from a newer build.
     public var unknownKeys: [String: JSONValue] = [:]
@@ -376,6 +393,7 @@ public struct Config: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case defaultAction, promptModifier, stripTracking, rules, pickerOverrides, pickerOrder, handoffs
+        case askForDiscordApp, discordServers
     }
 
     /// Reads as much as it can. Only data that is not a JSON object throws. A value that cannot
@@ -454,6 +472,22 @@ public struct Config: Codable, Equatable, Sendable {
         handoffs = handed.switches
         unreadSettings.handoffEntries = handed.unreadEntries
         unreadSettings.handoffs = handed.asRead
+        let ask = read(.askForDiscordApp, false)
+        askForDiscordApp = ask.value
+        unreadSettings.askForDiscordApp = asRead(ask)
+        let servers = read(.discordServers, [String: JSONValue]())
+        unreadSettings.discordServers = asRead(servers)
+        for (id, value) in servers.value {
+            if DiscordClient.isSnowflake(id), case .string(let name) = value, let client = DiscordClient(rawValue: name)
+            {
+                discordServers[id] = client
+            } else {
+                unreadSettings.discordServerEntries[id] = value
+                problems?.add(
+                    "\"discordServers\" entry \"\(id)\" has an invalid server ID or an unknown app. "
+                        + "It is not used and stays in the file.")
+            }
+        }
 
         unknownKeys = readUnknownKeys(in: decoder, besides: CodingKeys.self)
     }
@@ -500,6 +534,16 @@ public struct Config: Codable, Equatable, Sendable {
             SwitchesOnDisk(
                 switches: handoffs, asRead: unread.handoffs, unreadEntries: unread.handoffEntries, sameKey: ==),
             forKey: .handoffs)
+        // Omit the defaults so a file that predates Discord choices saves byte for byte as before.
+        if askForDiscordApp || unread.askForDiscordApp != nil {
+            try c.encode(
+                SettingOnDisk(value: askForDiscordApp, asRead: unread.askForDiscordApp), forKey: .askForDiscordApp)
+        }
+        var servers = unread.discordServerEntries
+        for (id, client) in discordServers { servers[id] = .string(client.rawValue) }
+        if !servers.isEmpty || unread.discordServers != nil {
+            try c.encode(SettingOnDisk(value: servers, asRead: unread.discordServers), forKey: .discordServers)
+        }
         try writeUnknownKeys(unknownKeys, besides: CodingKeys.self, to: encoder)
     }
 }

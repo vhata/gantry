@@ -57,8 +57,8 @@ prompt.
 1. If **Ask for Next Link** is on for a web link, or the "always ask" modifier key
    (default: fn) is held, show the picker.
 2. Otherwise the first enabled rule that matches wins (top to bottom).
-3. Otherwise, if the link belongs to a desktop app whose handoff is switched on and the app is
-   installed, it opens in that app (see [Desktop-app handoffs](#desktop-app-handoffs)).
+3. Otherwise, if a [desktop-app handoff](#desktop-app-handoffs) is switched on for the link,
+   Gantry tries the app. For Discord you can also [choose between apps](#choosing-a-discord-app).
 4. Otherwise the default action applies: a fixed browser, or the picker.
 
 When a script or app opens a sign-in page for you, choose **Ask for Next Link** in Gantry's
@@ -238,8 +238,7 @@ was found for but failed to open.
 A rule that matches the link always wins over a handoff, including a rule whose target is
 "Default", so a rule is how you keep one kind of link in the browser. Holding the "always ask"
 key shows the picker instead. A link clicked inside the app itself is not handed back to it.
-Discord links go to Discord, or to Discord Canary if only that is installed;
-`canary.discord.com` links prefer Canary.
+Links sent by either Discord app skip the Discord handoff entirely.
 
 WhatsApp links carry their `text` message across, and a number written with a leading `+`,
 spaces or dashes is reduced to its digits. Links with no phone number in them stay in the
@@ -248,6 +247,29 @@ channels.
 
 App Store links for iPhone-only apps are handed over too, because the link does not say which
 platform an app is for.
+
+### Choosing a Discord app
+
+In **Settings → Apps**, turn on **Discord** to open server, channel, message and DM links
+in the desktop app. Website pages, invites, downloads and developer tools follow your normal
+browser rules. With the default settings, Gantry prefers Discord for ordinary links and
+Discord Canary for `canary.discord.com` links. It uses the other app if only one is installed.
+
+If you use different accounts in the two apps, switch on **Ask when ambiguous** as well.
+
+- A `canary.discord.com/channels/…` link goes straight to Discord Canary, even if you saved
+  another choice for that server.
+- For other channel links, pick an installed Discord app or **Choose Browser…**. The browser
+  picker gets the original web address with any tracking parameters removed as usual.
+- Select **Remember app for this server** (or press Space) before choosing an app to use it
+  for future links to the same server. Gantry saves the server ID and app locally after macOS
+  opens the link. **Forget** beside that server in **Settings → Apps** makes Gantry ask again.
+  Turning off the switch keeps your choices for later.
+- DMs (`/channels/@me/…`) have no server, so Gantry asks each time on ordinary links.
+  Choosing a browser always applies to just this link.
+
+If the chosen app is missing or fails to open the link, Gantry asks you to choose a browser.
+**Ask for Next Link** and the always-ask key take you directly to the browser picker.
 
 ## Upgrading from Switchyard
 
